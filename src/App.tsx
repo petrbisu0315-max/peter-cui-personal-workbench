@@ -10,6 +10,7 @@ import { MusicPlayer } from './components/MusicPlayer'
 import { SharePanel } from './components/SharePanel'
 import { warmRoom } from './warmRoom'
 import { preloadRoomModels } from './experience/roomAssets'
+import { LIKED_SONGS_LABEL, LIKED_SONGS_URL } from './experience/playlistLink'
 import type { HotspotId } from './types/content'
 
 const ContentPanel = lazy(() =>
@@ -257,6 +258,11 @@ export default function App() {
       )}
 
       {entered && <MusicPlayer obscured={panelHotspot !== null} />}
+      {entered && !active && !panelHotspot && (
+        <a className="speaker-playlist-link" href={LIKED_SONGS_URL} target="_blank" rel="noopener noreferrer">
+          {LIKED_SONGS_LABEL}
+        </a>
+      )}
 
       {/* Intro Paper overlay */}
       {!entered && <IntroPaper onEntered={enterRoom} />}

@@ -62,6 +62,8 @@ button { color: inherit; }
 .lighting-toggle svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .scene-frame { position: absolute; inset: 0; overflow: hidden; }
 .room-canvas { width: 100% !important; height: 100% !important; }
+.speaker-playlist-link { position: fixed; bottom: 24px; right: 24px; z-index: 9; padding: 8px 12px; border-radius: 5px; background: var(--chrome); color: var(--chrome-ink); font-size: 13px; }
+.speaker-playlist-link:not(:focus) { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; padding: 0; }
 
 .environment-picker { position: relative; }
 .environment-trigger { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 6px 11px 6px 7px; border: 1px solid color-mix(in srgb, var(--chrome-ink) 18%, transparent); border-radius: 6px; background: var(--chrome); color: var(--chrome-ink); cursor: pointer; font: 500 12px Manrope, sans-serif; }

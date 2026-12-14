@@ -29,6 +29,7 @@ import { overviewFor } from './overviewCamera'
 import { createLaptopModel, SCREEN_CENTER, SCREEN_HEIGHT, SCREEN_NORMAL, SCREEN_WIDTH } from './laptopModel'
 import resumeDocument from '../data/resume.json'
 import { ROOM_MODEL_URL, ROOM_PROPS_URL } from './roomAssets'
+import { LIKED_SONGS_LABEL, LIKED_SONGS_URL } from './playlistLink'
 
 type SceneProps = {
   entered: boolean
@@ -52,6 +53,7 @@ type SceneTarget =
   | { kind: 'hotspot'; id: HotspotId; root: THREE.Object3D }
   | { kind: 'lamp'; root: THREE.Object3D }
   | { kind: 'chair'; root: THREE.Object3D }
+  | { kind: 'playlist'; root: THREE.Object3D }
 
 type LampRig = { head: THREE.Vector3; target: THREE.Vector3; height: number }
 
@@ -145,6 +147,7 @@ function findTarget(object: THREE.Object3D): SceneTarget | null {
     if (id) return { kind: 'hotspot', id, root: current }
     if (LAMP_PATTERN.test(current.name)) return { kind: 'lamp', root: current }
     if (CHAIR_PATTERN.test(current.name)) return { kind: 'chair', root: current }
+    if (current.name === 'Studio_HiFi') return { kind: 'playlist', root: current }
     current = current.parent
   }
   return null
@@ -279,7 +282,7 @@ function RoomModel({ lighting, theme, mix, interactive, screenOn, onSelect, onTo
   const main = useGLTF(ROOM_MODEL_URL, '/draco/')
   const props = useGLTF(ROOM_PROPS_URL, '/draco/')
   const [hovered, setHoveredState] = useState<SceneTarget | null>(null)
-  const pressStart = useRef<{ x: number; y: number; key: string } | null>(null)
+  const pressStart = useRef<{ x: number; y: number; key: string; pointerId: number } | null>(null)
 
   const prepared = useMemo(() => {
     const room = main.scene.clone(true)
@@ -494,6 +497,11 @@ function RoomModel({ lighting, theme, mix, interactive, screenOn, onSelect, onTo
 
   const onPointerMove = (event: ThreeEvent<PointerEvent>) => {
     if (!interactive) return
+    const started = pressStart.current
+    if (started?.key === 'playlist' && started.pointerId === event.pointerId &&
+        Math.hypot(event.clientX - started.x, event.clientY - started.y) > 8) {
+      pressStart.current = null
+    }
     const next = findTargetInEvent(event)
     if (next) event.stopPropagation()
     if (next?.root === hovered?.root) return
@@ -508,17 +516,17 @@ function RoomModel({ lighting, theme, mix, interactive, screenOn, onSelect, onTo
   }
 
   const onPointerDown = (event: ThreeEvent<PointerEvent>) => {
-    if (!interactive) return
+    if (!interactive || event.button !== 0 || !event.isPrimary) return
     const target = findTargetInEvent(event)
     pressStart.current = target
-      ? { x: event.clientX, y: event.clientY, key: targetKey(target) }
+      ? { x: event.clientX, y: event.clientY, key: targetKey(target), pointerId: event.pointerId }
       : null
   }
 
   const onPointerUp = (event: ThreeEvent<PointerEvent>) => {
     const started = pressStart.current
     pressStart.current = null
-    if (!started) return
+    if (!interactive || !started || started.pointerId !== event.pointerId) return
     const target = findTargetInEvent(event)
     if (!target || targetKey(target) !== started.key) return
     const movement = Math.hypot(event.clientX - started.x, event.clientY - started.y)
@@ -531,6 +539,10 @@ function RoomModel({ lighting, theme, mix, interactive, screenOn, onSelect, onTo
     }
     if (target.kind === 'chair') {
       if (prepared.chairSwivel) spinChair(prepared.chairSwivel, window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      return
+    }
+    if (target.kind === 'playlist') {
+      window.open(LIKED_SONGS_URL, '_blank', 'noopener,noreferrer')
       return
     }
     const point = new THREE.Box3().setFromObject(target.root).getCenter(new THREE.Vector3())
@@ -583,7 +595,7 @@ function RoomModel({ lighting, theme, mix, interactive, screenOn, onSelect, onTo
                 <span>SPIN</span>
                 Give it a spin
               </>
-            ) : (
+            ) : hovered.kind === 'playlist' ? LIKED_SONGS_LABEL : (
               <>
                 <span>{hotspotMeta[hovered.id].index}</span>
                 {hotspotMeta[hovered.id].hoverLabel}
