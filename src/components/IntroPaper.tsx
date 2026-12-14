@@ -2,15 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useGSAP } from '@gsap/react'
 import gsap from 'gsap'
 
-type Props = { onEntered: () => void }
+type Props = { canEnter: boolean; onRequestEntry: () => void; onEntered: () => void }
 
-export function IntroPaper({ onEntered }: Props) {
+export function IntroPaper({ canEnter, onRequestEntry, onEntered }: Props) {
   const layerRef = useRef<HTMLDivElement>(null)
   const paperRef = useRef<HTMLElement>(null)
   const startX = useRef(0)
   const deltaX = useRef(0)
   const [dragging, setDragging] = useState(false)
-  const [hasEntered, setHasEntered] = useState(false)
+  const [entry, setEntry] = useState<'open' | 'skip' | null>(null)
+  const hasEntered = entry !== null
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   useGSAP(() => {
@@ -23,7 +24,13 @@ export function IntroPaper({ onEntered }: Props) {
 
   const enter = useCallback((skipAnimation = false) => {
     if (hasEntered) return
-    setHasEntered(true)
+    setEntry(skipAnimation ? 'skip' : 'open')
+    onRequestEntry()
+  }, [hasEntered, onRequestEntry])
+
+  useGSAP(() => {
+    if (!entry || !canEnter) return
+    const skipAnimation = entry === 'skip'
     const paper = paperRef.current
     const layer = layerRef.current
     if (!paper || !layer) return
@@ -41,7 +48,7 @@ export function IntroPaper({ onEntered }: Props) {
         .to(paper, { xPercent: -135, rotate: -13, duration: 0.78, ease: 'power3.inOut' })
         .to(layer, { opacity: 0, duration: 0.32, pointerEvents: 'none' }, '-=0.28')
     }
-  }, [hasEntered, onEntered, reduceMotion])
+  }, { scope: layerRef, dependencies: [entry, canEnter, onEntered, reduceMotion] })
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -84,7 +91,10 @@ export function IntroPaper({ onEntered }: Props) {
         onPointerUp={() => {
           if (!dragging) return
           setDragging(false)
-          if (deltaX.current < -105) enter(false)
+          if (deltaX.current < -105) {
+            if (!canEnter) gsap.to(paperRef.current, { x: 0, rotate: -1.2, duration: 0.25, overwrite: 'auto' })
+            enter(false)
+          }
           else gsap.to(paperRef.current, { x: 0, rotate: -1.2, duration: 0.45, ease: 'power3.out' })
         }}
         onPointerCancel={() => {
@@ -103,10 +113,12 @@ export function IntroPaper({ onEntered }: Props) {
           <span>Research</span><span>PO Internships</span><span>Vibecoding</span>
         </div>
         <div className="intro-actions" onPointerDown={(event) => event.stopPropagation()}>
-          <button className="enter-control" onClick={() => enter(false)} type="button">
-            Enter workbench <i aria-hidden="true" />
-          </button>
-          <button className="skip-control" onClick={() => enter(true)} type="button">Skip intro</button>
+          {hasEntered && !canEnter ? <span className="intro-loading" role="status">Loading the 3D room…</span> : <>
+            <button className="enter-control" onClick={() => enter(false)} type="button">
+              Enter workbench <i aria-hidden="true" />
+            </button>
+            <button className="skip-control" onClick={() => enter(true)} type="button">Skip intro</button>
+          </>}
         </div>
       </article>
       <p className="intro-hint">Drag the paper left · press Enter to enter · press Esc to skip</p>

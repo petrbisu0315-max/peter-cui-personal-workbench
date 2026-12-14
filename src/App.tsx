@@ -8,7 +8,6 @@ import { resolveTheme, THEME_KEY, environmentIsDark } from './themes'
 import { EnvironmentPicker } from './components/EnvironmentPicker'
 import { MusicPlayer } from './components/MusicPlayer'
 import { SharePanel } from './components/SharePanel'
-import { warmRoom } from './warmRoom'
 import { preloadRoomModels } from './experience/roomAssets'
 import { LIKED_SONGS_LABEL } from './experience/playlistLink'
 import { PlaylistPreview } from './components/PlaylistPreview'
@@ -18,8 +17,15 @@ const ContentPanel = lazy(() =>
   import('./components/ContentPanel').then((module) => ({ default: module.ContentPanel }))
 )
 const RoomScene = lazy(() =>
-  import('./experience/RoomScene').then((module) => ({ default: module.RoomScene }))
+  import('./experience/RoomScene')
+    .then((module) => ({ default: module.RoomScene }))
+    .catch(() => ({ default: RoomLoadError }))
 )
+
+function RoomLoadError({ onError }: { onError: () => void }) {
+  useEffect(onError, [onError])
+  return <></>
+}
 
 function PanelFallback() {
   return (
@@ -98,7 +104,13 @@ export default function App() {
   const software = graphics?.software ?? false
   useEffect(() => {
     // Let the intro paint before creating a WebGL context.
-    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => setGraphics(detectGraphics())) })
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        const detected = detectGraphics()
+        if (detected.available) preloadRoomModels()
+        setGraphics(detected)
+      })
+    })
     return () => cancelAnimationFrame(frame)
   }, [])
   const [lighting, setLighting] = useState<LightingMode>(readLighting)
@@ -125,24 +137,20 @@ export default function App() {
     }
   }, [lighting])
 
-  // Fetch the room chunk and its models while the intro paper is still on screen, so
-  // entering does not start the download. RoomScene preloads the models on import.
-  useEffect(() => {
-    if (entered || !webglAvailable) return
-    return warmRoom(() => {
-      preloadRoomModels()
-      return import('./experience/RoomScene')
-    })
-  }, [entered, webglAvailable])
-
   const roomReady = useCallback(() => setRoomStatus('ready'), [])
   const roomFailed = useCallback(() => setRoomStatus('failed'), [])
   const openPlaylist = useCallback(() => setPlaylistOpen(true), [])
   const closePlaylist = useCallback(() => setPlaylistOpen(false), [])
-  const enterRoom = useCallback(() => {
-    if (webglAvailable !== false) preloadRoomModels()
-    setEntered(true)
-  }, [webglAvailable])
+  const enterRoom = useCallback(() => setEntered(true), [])
+  const [entryRequested, setEntryRequested] = useState(false)
+  const requestEntry = useCallback(() => setEntryRequested(true), [])
+  const canEnter = roomStatus !== 'loading' || webglAvailable === false
+
+  useEffect(() => {
+    if (!entryRequested || canEnter) return
+    const timeout = window.setTimeout(roomFailed, 18000)
+    return () => window.clearTimeout(timeout)
+  }, [canEnter, entryRequested, roomFailed])
 
   const closePanel = useCallback(() => {
     dispatch({ type: 'close' })
@@ -176,7 +184,7 @@ export default function App() {
       data-theme={theme}
       data-environment-dark={environmentIsDark(theme, lighting)}
     >
-      <section className="workbench" aria-label="Interactive 3D personal room">
+      <section className="workbench" inert={!entered} aria-label="Interactive 3D personal room">
         {/* Top Header Bar */}
         <header className="room-bar">
           {/* Left: Clean Brand */}
@@ -221,17 +229,7 @@ export default function App() {
 
         {/* 3D Room Scene Frame */}
         <div className="scene-frame">
-          {webglAvailable !== false && roomStatus !== 'ready' && (
-            <div className="room-entry-preview" data-entered={entered} data-night={lighting === 'night'}>
-              <img src={`/images/environments/entry-${theme}.webp`} alt="" fetchPriority="low" />
-              {entered && (
-                <span className="room-entry-status" role="status">
-                  {roomStatus === 'failed' ? '3D is unavailable. Explore using the navigation above.' : 'Loading interactive room…'}
-                </span>
-              )}
-            </div>
-          )}
-          {entered && webglAvailable ? (
+          {webglAvailable && roomStatus !== 'failed' ? (
             <Suspense fallback={null}>
               <RoomScene
                 entered={entered}
@@ -247,20 +245,15 @@ export default function App() {
                 onError={roomFailed}
                 onOpenPlaylist={openPlaylist}
                 software={software}
-                obscured={Boolean(panelHotspot) || playlistOpen}
+                obscured={(!entered && roomStatus === 'ready') || Boolean(panelHotspot) || playlistOpen}
               />
             </Suspense>
-          ) : entered && graphics ? (
+          ) : entered ? (
             <div className="scene-fallback">
-              <p>3D mode is unavailable in this browser.</p>
+              <p>The interactive room could not load.</p>
               <span>Explore using the navigation tabs above.</span>
             </div>
-          ) : (
-            <div className="scene-idle" aria-hidden="true">
-              <span>ROOM</span>
-              <p>Enter to explore the 3D space</p>
-            </div>
-          )}
+          ) : null}
         </div>
       </section>
 
@@ -279,7 +272,7 @@ export default function App() {
       {playlistOpen && <PlaylistPreview onClose={closePlaylist} />}
 
       {/* Intro Paper overlay */}
-      {!entered && <IntroPaper onEntered={enterRoom} />}
+      {!entered && <IntroPaper canEnter={canEnter} onRequestEntry={requestEntry} onEntered={enterRoom} />}
 
       {/* Content Modals */}
       {panelHotspot && (
