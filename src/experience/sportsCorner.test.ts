@@ -96,6 +96,15 @@ describe('bookcase', () => {
     }
   })
 
+  it('sets the spines at different depths between the backing and front lip', () => {
+    const books = planBooks().filter(book => book.spine.kind === 'real')
+    const fronts = books.map(({ matrix, depth }) => matrix.elements[14] + depth / 2)
+    expect(Math.max(...fronts) - Math.min(...fronts)).toBeGreaterThan(.045)
+    expect(Math.max(...fronts)).toBeLessThan(BOOKCASE_BOUNDS.max[2])
+    const back = bounds(bookcase.getObjectByName('BOOKCASE_Back1')!)
+    for (const { matrix, depth } of books) expect(matrix.elements[14] - depth / 2).toBeGreaterThan(back.max.z)
+  })
+
   it('stays within a triangle budget', () => {
     expect(triangles(bookcase)).toBeLessThan(40_000)
   })

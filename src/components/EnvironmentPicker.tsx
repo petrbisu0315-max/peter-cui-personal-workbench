@@ -73,10 +73,14 @@ export function EnvironmentPicker({ theme, onChange }: {
                 title={item.fullName}
                 data-environment={item.id}
                 tabIndex={theme === item.id ? 0 : -1}
-                onClick={() => onChange(item.id)}
+                onClick={() => {
+                  onChange(item.id)
+                  setOpen(false)
+                  trigger.current?.focus()
+                }}
               >
                 <span className={`environment-preview swatch-${item.id}`}>
-                  <img src={item.preview ?? `/images/environments/${item.id}.webp`} alt="" />
+                  <img src={item.preview} alt="" />
                   {theme === item.id && <span className="environment-check" aria-hidden="true">✓</span>}
                 </span>
                 <strong>{item.name}</strong>

@@ -12,7 +12,7 @@ const noRaycast = () => undefined
 /** Portrait whiteboard; its name keeps it mapped to the whiteboard hotspot. */
 function PortraitWhiteboard() {
   const [face, setFace] = useState<THREE.Texture | null>(null)
-  const frame = useMemo(() => new THREE.MeshStandardMaterial({ color: '#c8cbcf', metalness: 0.78, roughness: 0.32 }), [])
+  const frame = useMemo(() => new THREE.MeshStandardMaterial({ color: '#af895c', metalness: 0.64, roughness: 0.38 }), [])
   const caps = useMemo(() => new THREE.MeshStandardMaterial({ color: '#3a3d42', metalness: 0.2, roughness: 0.6 }), [])
   const backing = useMemo(() => new THREE.MeshStandardMaterial({ color: '#e9e8e4', roughness: 0.7 }), [])
   const surface = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.32, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), [])
@@ -97,7 +97,7 @@ function WovenRug() {
       roughness: 0.96,
       metalness: 0,
     })
-    const edge = new THREE.MeshStandardMaterial({ color: '#7f3f30', roughness: 0.95 })
+    const edge = new THREE.MeshStandardMaterial({ color: '#49433a', roughness: 0.95 })
     // BoxGeometry face order: +x, -x, +y (top), -y, +z, -z.
     return [edge, edge, top, edge, edge, edge]
   }, [textures])
@@ -121,9 +121,30 @@ function WovenRug() {
   )
 }
 
-export function RoomDecor() {
+// A freestanding gallery rail carries the shelves and frames when the back wall opens.
+function GalleryRail() {
+  const metal = useMemo(() => new THREE.MeshStandardMaterial({
+    color: '#574a3e', roughness: 0.42, metalness: 0.68,
+  }), [])
+  useEffect(() => () => metal.dispose(), [metal])
+  return (
+    <group name="Terrace rail">
+      {[-3.06, -0.886, 0.48, 2.09].map((x) => (
+        <mesh key={x} position={[x, 2.30, -3.32]} material={metal} raycast={noRaycast} receiveShadow>
+          <boxGeometry args={[0.048, 4.60, 0.076]} />
+        </mesh>
+      ))}
+      <mesh material={metal} position={[-0.49, 4.57, -3.31]} raycast={noRaycast}>
+        <boxGeometry args={[5.72, 0.072, 0.14]} />
+      </mesh>
+    </group>
+  )
+}
+
+export function RoomDecor({ outdoor }: { outdoor: boolean }) {
   return (
     <>
+      {outdoor && <GalleryRail />}
       <PortraitWhiteboard />
       <WovenRug />
     </>

@@ -25,173 +25,119 @@ float fbm(vec2 p) {
   }
   return value;
 }
-float band(float x,float a,float b,float feather) {
-  return smoothstep(a-feather,a+feather,x)*(1.-smoothstep(b-feather,b+feather,x));
-}
-float rect(vec2 p,vec2 lo,vec2 hi,float feather) {
-  return band(p.x,lo.x,hi.x,feather)*band(p.y,lo.y,hi.y,feather);
-}
-
+// The window, frame and curtains are geometry. Only the distant view lives here.
 vec3 interior(vec2 p) {
-  float dusk=clamp(uNight,0.,1.);
-  float floorY=.36;
-  // Quiet bedroom walls: a soft paint finish, with no panel joints or ceiling light slots.
-  vec3 wall=mix(vec3(.83,.795,.735),vec3(.92,.89,.835),smoothstep(floorY,1.,p.y));
-  wall+=(fbm(p*vec2(8.,11.))-.5)*.012;
-  float daylight=exp(-length((p-vec2(.83,.69))*vec2(1.7,.8))*3.);
-  wall+=vec3(.07,.068,.05)*daylight;
-  vec3 evening=wall*vec3(.68,.65,.61);
-  evening+=vec3(.12,.075,.032)*exp(-length((p-vec2(.59,.56))*vec2(1.4,.9))*3.);
-  vec3 color=mix(wall,evening,dusk);
-
-  // A domestic window on the right, behind gathered linen and a translucent inner curtain.
-  float opening=rect(p,vec2(.77,.365),vec2(1.12,.94),.003);
-  vec3 skyDay=mix(vec3(.80,.85,.79),vec3(.88,.925,.92),smoothstep(.39,.94,p.y));
-  vec3 skyNight=mix(vec3(.30,.38,.42),vec3(.34,.44,.50),smoothstep(.39,.94,p.y));
-  float canopy=1.-smoothstep(.40,.64,p.y+.095*fbm(p*vec2(22.,5.)));
-  vec3 outside=mix(skyDay,skyNight,dusk);
-  outside=mix(outside,mix(vec3(.62,.70,.59),vec3(.25,.33,.31),dusk),canopy*.38);
-  // Sheer fabric diffuses the view, rather than presenting a crisp scenic photograph.
-  float folds=.5+.5*sin(p.x*180.+.5*sin(p.y*3.));
-  vec3 sheer=mix(vec3(.96,.945,.88),vec3(.62,.64,.61),dusk);
-  vec3 view=mix(outside,sheer,.32+folds*.12);
-  float mullion=band(p.x,.934,.940,.0012)+band(p.y,.641,.647,.0012);
-  view=mix(view,mix(vec3(.79,.78,.71),vec3(.46,.48,.46),dusk),clamp(mullion,0.,1.)*.65);
-  color=mix(color,view,opening);
-  float recess=band(p.x,.754,.769,.002)*band(p.y,.365,.94,.003);
-  color=mix(color,mix(vec3(.77,.75,.68),vec3(.47,.47,.43),dusk),recess);
-  float sill=rect(p,vec2(.757,.358),vec2(1.13,.369),.002);
-  color=mix(color,mix(vec3(.87,.85,.78),vec3(.57,.56,.50),dusk),sill);
-
-  // Uneven folds and a soft hem keep the curtain from looking like architectural slats.
-  float edge=.782+.009*sin(p.y*3.7)+.002*sin(p.y*18.);
-  float outerCurtain=band(p.x,.718,edge,.003)+band(p.x,1.035,1.18,.005);
-  float hem=.365+.004*sin(p.x*110.);
-  outerCurtain*=band(p.y,hem,.938,.004);
-  float fold=.5+.5*sin(p.x*205.+.8*sin(p.x*37.)+p.y*.65);
-  float thread=noise(p*vec2(1300.,780.));
-  vec3 fabric=vec3(.83,.795,.72)+fold*.065+(thread-.5)*.008;
-  fabric*=mix(vec3(1.),vec3(.69,.68,.65),dusk);
-  color=mix(color,fabric,clamp(outerCurtain,0.,1.));
-  color-=vec3(.035)*exp(-abs(p.x-.714)*160.)*band(p.y,.37,.925,.01);
-  float rail=rect(p,vec2(.71,.942),vec2(1.18,.946),.0012);
-  color=mix(color,mix(vec3(.66,.62,.54),vec3(.42,.41,.37),dusk),rail*.65);
-
-  // Soft pale-wood floor, lit from the right. No stone tile grid or mirror-like reflection.
-  float near=clamp((floorY-p.y)/floorY,0.,1.);
-  vec3 floorColor=mix(vec3(.76,.695,.585),vec3(.68,.615,.515),near);
-  float perspective=max(.56-p.y,.16);
-  float grain=noise(vec2((p.x-.4)/perspective*145.,p.y*4.));
-  floorColor+=(grain-.5)*.006;
-  float lightPool=rect(vec2(p.x-p.y*.73,p.y),vec2(.37,.055),vec2(.94,floorY+.05),.058);
-  floorColor=mix(floorColor,vec3(.91,.865,.755),lightPool*.42);
-  vec3 floorEvening=floorColor*vec3(.69,.66,.62)+vec3(.055,.031,.01)*exp(-length((p-vec2(.64,.24))*vec2(2.,1.))*3.);
-  floorColor=mix(floorColor,floorEvening,dusk);
-  color=mix(color,floorColor,1.-smoothstep(floorY-.003,floorY+.003,p.y));
-  // A modest painted skirting is the only wall/floor edge.
-  float trim=band(p.y,floorY+.002,floorY+.009,.002)*(1.-opening);
-  color=mix(color,mix(vec3(.83,.80,.74),vec3(.55,.53,.49),dusk),trim*.5);
-  return color;
+  float haze=smoothstep(.25,.84,p.y);
+  vec3 day=mix(vec3(1.,.975,.89),vec3(.78,.87,.94),haze);
+  vec3 dusk=mix(vec3(.56,.42,.37),vec3(.095,.17,.27),haze);
+  vec3 c=mix(day,dusk,uNight);
+  for(int i=0;i<3;i++) {
+    float k=float(i);
+    vec2 uv=p*vec2(10.,7.)+k*18.;
+    float crown=.63-k*.081+.16*(fbm(uv)-.5)+.067*noise(uv*5.)+.044*noise(uv*13.);
+    float foliage=1.-smoothstep(crown-.045,crown+.045,p.y);
+    vec3 green=mix(vec3(.85,.86,.75),vec3(.46,.55,.37),.36*k);
+    green+=vec3(.13,.12,.065)*(fbm(uv*5.)-.5);
+    c=mix(c,mix(green,green*vec3(.18,.25,.36),uNight),foliage*.92);
+  }
+  return c;
+}
+vec3 sky(vec2 p, float horizon, vec2 sun, vec3 blue, vec3 gold) {
+  float altitude=clamp((p.y-horizon)/(1.-horizon),0.,1.);
+  vec3 zenith=mix(blue,vec3(.145,.20,.255),uNight);
+  vec3 mist=mix(gold,vec3(.45,.42,.41),uNight);
+  vec3 c=mix(mist,zenith,pow(altitude,.61));
+  vec2 cloudUv=p*vec2(4.,13.)+vec2(uTime*.008,0.);
+  float clouds=fbm(cloudUv+1.8*fbm(cloudUv*.43));
+  vec3 light=mix(vec3(.96,.94,.89),vec3(.53,.475,.43),uNight);
+  float cloudOpacity=smoothstep(.36,.79,clouds)*.26;
+  c=mix(c,light,cloudOpacity);
+  float d=length((p-sun)*vec2(1.65,1.));
+  return c+vec3(.093,.072,.046)*exp(-4.*d);
 }
 
-vec3 sky(vec2 p,float horizon,vec3 zenith,vec3 haze) {
-  float altitude=clamp((p.y-horizon)/(1.-horizon),0.,1.);
-  vec3 c=mix(haze,zenith,pow(altitude,.65));
-  float clouds=fbm(vec2(p.x*3.5+uTime*.006,p.y*9.));
-  float thin=smoothstep(.50,.77,clouds)*smoothstep(horizon+.045,horizon+.3,p.y);
-  c=mix(c,vec3(.96,.951,.92),thin*.3);
-  return c;
+float mountain(float x, float seed) {
+  vec2 uv=vec2(x,seed);
+  float peaks=abs(fbm(uv*7.)-.50)+.33*abs(fbm(uv*18.)-.48);
+  return .1*sin(x*10.+seed)+.4*peaks+.028*noise(uv*52.);
 }
 
 vec3 aurora(vec2 p) {
-  vec3 c=mix(vec3(.08,.14,.18),vec3(.025,.055,.09),smoothstep(.25,1.,p.y));
-  float milky=fbm(vec2(p.x*4.-p.y*2.,p.y*6.));
-  c+=vec3(.09,.095,.12)*pow(milky,3.);
-  // Two translucent curtains, with folded vertical filaments rather than solid waves.
+  vec3 c=mix(vec3(.15,.23,.27),vec3(.055,.095,.14),smoothstep(.36,.97,p.y));
+  c+=vec3(.04,.042,.07)*fbm(p*vec2(5.,7.)+6.);
   for(int i=0;i<2;i++) {
-    float offset=float(i)*1.7;
-    float x=p.x+offset;
-    float crest=.64+.12*sin(x*3.8+uTime*.09)+.042*sin(x*12.-uTime*.055);
-    float height=p.y-crest;
-    float folds=fbm(vec2(x*18.+uTime*.05,height*1.4));
-    float filament=.5+.5*noise(vec2(x*370.+folds*24.,offset));
-    float foot=exp(-abs(height)*80.);
-    float curtain=exp(-max(height,0.)*11.)*smoothstep(-.02,.025,height);
-    float strength=(foot*.34+curtain*.40)*(.3+.7*folds)*filament;
-    strength*=smoothstep(.05,.20,p.y)*(1.-smoothstep(.90,1.05,p.y));
-    vec3 light=mix(vec3(.24,.70,.48),vec3(.33,.32,.57),smoothstep(.025,.23,height));
-    c+=light*strength*(i==0?1.:.55);
+    float k=float(i);
+    float x=p.x+.32*k;
+    float wave=sin(x*5.6+uTime*.04)+.22*sin(x*13.-uTime*.03);
+    float y=p.y-(.732+.070*wave-.045*k);
+    float folds=fbm(vec2(x*16.+uTime*.06,y*1.7+k));
+    float curtain=y+.107*(folds-.5);
+    float ray=noise(vec2(x*480.+y*33.+folds*28.,k));
+    float intensity=(.65+.24*ray)*smoothstep(-.05,.046,curtain)*exp(-max(curtain,0.)*9.);
+    vec3 hue=mix(vec3(.105,.273,.203),vec3(.13,.116,.20),smoothstep(.02,.21,curtain+.05*wave));
+    c+=hue*(intensity+.13*exp(-abs(curtain)*10.))*(1.-.28*k);
   }
-  vec2 starUv=p*vec2(370.,210.);
-  vec2 cell=floor(starUv);
-  float rnd=hash(cell);
-  vec2 center=vec2(hash(cell+5.),hash(cell+17.))*.6+.2;
-  float star=1.-smoothstep(.025,.115,length(fract(starUv)-center));
-  c+=vec3(.74,.82,.88)*star*step(.982,rnd)*smoothstep(.30,.5,p.y)*(.35+.65*hash(cell+12.));
-  float ridge=.15+.028*fbm(vec2(p.x*6.,2.))+.007*sin(p.x*43.);
-  c=mix(c,vec3(.022,.049,.063),1.-smoothstep(ridge,ridge+.006,p.y));
-  c*=mix(1.,.83,uNight);
-  return c;
+  vec2 grid=p*vec2(230.,142.);
+  float seed=hash(floor(grid));
+  float star=1.-smoothstep(.02,.18,length(fract(grid)-.5));
+  c+=vec3(.52,.58,.61)*star*step(.981,seed)*(.52+.08*sin(uTime+seed*840.));
+  for(int i=0;i<3;i++) {
+    float k=float(i);
+    float crest=.48-.05*k+.23*mountain(p.x,4.+k*2.);
+    float rim=smoothstep(-.06,.015,p.y-crest+.07*(noise(p*71.)-.5));
+    vec3 rock=mix(vec3(.115,.18,.22),vec3(.07,.104,.134),k*.49);
+    c=mix(c,rock+rim*vec3(.035,.04,.048)*(1.-.49*k),1.-smoothstep(crest-.01,crest+.004,p.y));
+  }
+  return c*mix(1.,.77,uNight);
 }
 
 vec3 meadow(vec2 p) {
-  float horizon=.45;
-  vec3 c=sky(p,horizon,vec3(.62,.73,.76),vec3(.89,.865,.76));
-  float sun=exp(-length((p-vec2(.22,.60))*vec2(1.,1.1))*6.);
-  c+=vec3(.12,.08,.018)*sun;
-  // Distant ridges and fields use progressively richer tones as they approach.
-  for(int i=0;i<5;i++) {
+  vec2 sun=vec2(.218,.73-.07*uNight);
+  vec3 c=sky(p,.48,sun,vec3(.648,.738,.764),vec3(.925,.894,.804));
+  for(int i=0;i<2;i++) {
     float k=float(i);
-    float hill=horizon-k*.047+(fbm(vec2(p.x*(2.3+k*.6)+k*9.,k*2.))-.4)*(.075+k*.015);
-    float mask=1.-smoothstep(hill-.004-k*.001,hill+.006,p.y);
-    float depth=clamp((hill-p.y)*2.5,0.,1.);
-    vec3 distant=mix(vec3(.63,.68,.62),vec3(.40,.46,.30),k/4.);
-    vec2 ground=vec2(p.x/(.3+max(hill-p.y,0.)),1./(.17+max(hill-p.y,0.)));
-    float fieldNoise=fbm(ground*vec2(12.,6.));
-    float cloudShade=fbm(p*vec2(6.,13.)+vec2(2.,uTime*.006));
-    vec3 field=mix(distant*vec3(.88,.95,.83),distant*vec3(1.13,1.09,.93),fieldNoise);
-    field*=.91+.18*cloudShade;
-    float detail=noise(p*vec2(800.,140.)/(.35+max(hill-p.y,0.)));
-    field+=(detail-.5)*(.018+k*.009)*(1.-smoothstep(hill-.15,hill-.01,p.y));
-    field-=depth*.035;
-    c=mix(c,field,mask);
+    float ridge=.516+.21*mountain(p.x,3.8+2.1*k)-.029*k;
+    vec3 hill=mix(vec3(.762,.792,.738),vec3(.684,.72,.653),k);
+    c=mix(c,hill*mix(vec3(1.),vec3(.46,.46,.54),uNight),1.-smoothstep(ridge-.014,ridge+.01,p.y));
   }
-  // Small, irregular seed heads only at the near edge; no decorative floating particles.
-  float near=1.-smoothstep(.0,.20,p.y);
-  float grass=noise(vec2(p.x*1200.+sin(uTime*.22+p.x*16.)*1.4,p.y*68.));
-  c+=vec3(.14,.12,.058)*(grass-.5)*near;
-  vec3 evening=c*vec3(.42,.46,.52)+vec3(.032,.016,0.)*sun;
-  return mix(c,evening,uNight);
+  for(int i=0;i<4;i++) {
+    float k=float(i);
+    float top=.493-.031*k+.027*sin(6.6*p.x+2.3*k)+.009*sin(14.*p.x+k);
+    float z=max(top-p.y,0.);
+    vec2 uv=vec2(p.x*9.,z*20.);
+    float grass=fbm(uv*vec2(1.4,.39)+vec2(k,uTime*.042));
+    vec3 field=mix(vec3(.57,.62,.46),vec3(.73,.737,.545),smoothstep(.28,.74,grass));
+    field*=1.-.037*k-.13*smoothstep(.01,.17,z);
+    field+=.027*noise(vec2(p.x*1050.+sin(p.x*54.+uTime)*1.4,p.y*133.));
+    field=mix(field,vec3(.81,.796,.665),.36-.11*k);
+    c=mix(c,field*mix(vec3(1.),vec3(.29,.39,.55),uNight),1.-smoothstep(top-.003,top+.002,p.y));
+  }
+  return c;
 }
 
 vec3 coast(vec2 p) {
-  float horizon=.49;
-  vec3 c=sky(p,horizon,vec3(.66,.78,.81),vec3(.90,.91,.86));
-  float distanceToHorizon=max(horizon-p.y,.001);
-  if(p.y<horizon) {
-    float depth=clamp(distanceToHorizon/.49,0.,1.);
-    vec3 water=mix(vec3(.54,.68,.70),vec3(.235,.405,.445),pow(depth,.6));
-    // Perspective-compressed bands: narrow at the horizon, broad at the near edge.
-    float z=1./(distanceToHorizon+.035);
-    vec2 q=vec2((p.x-.5)*z*1.7,z);
-    float swell=sin(q.y*4.1+uTime*.20+fbm(q*.30)*5.);
-    float small=fbm(q*vec2(3.,4.)+vec2(uTime*.025,-uTime*.045));
-    float ridge=pow(max(swell*.5+.5,0.),10.);
-    water+=(small-.48)*.11;
-    water+=vec3(.13,.20,.20)*ridge*(.25+small*.7)*depth;
-    float reflection=exp(-pow((p.x-.23)/(distanceToHorizon*.43+.018),2.));
-    float glitter=smoothstep(.64,.85,small+ridge*.18);
-    water+=vec3(.39,.34,.23)*reflection*glitter*(.4+depth);
-    float haze=exp(-distanceToHorizon*45.);
-    water=mix(water,vec3(.81,.855,.835),haze*.6);
-    c=water;
+  float horizon=.517;
+  vec2 sun=vec2(.764,.72-.085*uNight);
+  vec3 c=sky(p,horizon,sun,vec3(.60,.727,.788),vec3(.863,.875,.855));
+  if(p.y>=horizon) {
+    float ridge=.506+.019*sin(7.*p.x)+.094*mountain(p.x,5.);
+    vec3 cliff=mix(vec3(.69,.746,.75),vec3(.29,.32,.38),uNight);
+    return mix(c,cliff,1.-smoothstep(ridge-.008,ridge+.005,p.y));
   }
-  float sunGlow=exp(-length((p-vec2(.23,.58))*vec2(1.,1.6))*9.);
-  c+=vec3(.09,.066,.015)*sunGlow;
-  vec3 evening=c*vec3(.36,.45,.54);
-  return mix(c,evening,uNight);
+  float depth=horizon-p.y;
+  float z=1./(depth+.023);
+  vec2 q=vec2((p.x-.5)*z,z);
+  float swell=fbm(q*vec2(3.,4.5)+vec2(uTime*.055,uTime*.17));
+  float wave=sin(q.y*5.+swell*14.+uTime*.63);
+  vec3 water=mix(vec3(.618,.735,.756),vec3(.315,.48,.525),smoothstep(.0,.28,depth));
+  water+=vec3(.10,.13,.13)*(swell-.54)+.015*wave;
+  water=mix(water,water*vec3(.38,.41,.56),uNight);
+  float streak=exp(-pow(abs(p.x-sun.x)/(depth*.45+.025),2.));
+  float glitter=smoothstep(.61,.80,swell+.144*wave);
+  water+=mix(vec3(.87,.84,.77),vec3(.58,.43,.31),uNight)*streak*(.054+.29*glitter);
+  water+=vec3(.06,.08,.09)*smoothstep(.78,.85,swell+.1*wave);
+  return mix(water,c,.69*exp(-depth*82.));
 }
-
 void main() {
   // Preserve vertical proportions on mobile; restrained view offset adds depth when orbiting.
   vec2 p=vec2((vUv.x-.5)*max(uAspect/1.65,.78)+.5,vUv.y);

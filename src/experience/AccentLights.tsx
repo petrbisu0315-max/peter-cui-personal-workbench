@@ -114,13 +114,13 @@ const moonColor = new THREE.Color('#9fb6ff')
 // Bedroom light comes from the right; the other environments keep their original direction.
 function WindowLight({ mix, rightWindow }: { mix: LightingMix; rightWindow: boolean }) {
   const spot = useRef<THREE.SpotLight>(null!)
-  const target = useSpotTarget([rightWindow ? -1.2 : 1.2, 3.2, WALL_Z])
+  const target = useSpotTarget([rightWindow ? 1.8 : 1.2, 2.2, WALL_Z])
   const gobo = useMemo(createWindowGobo, [])
   useEffect(() => () => gobo.dispose(), [gobo])
 
   useFrame(() => {
     const t = mix.current.value
-    spot.current.intensity = THREE.MathUtils.lerp(2.4, 0.9, t)
+    spot.current.intensity = THREE.MathUtils.lerp(rightWindow ? 5.1 : 2.4, 0.42, t)
     spot.current.color.copy(sunColor).lerp(moonColor, t)
   })
 
@@ -129,15 +129,17 @@ function WindowLight({ mix, rightWindow }: { mix: LightingMix; rightWindow: bool
       <primitive object={target} />
       <spotLight
         ref={spot}
-        position={[rightWindow ? 9 : -9, 8.6, 5.2]}
+        position={[rightWindow ? 10 : -9, 7.2, 4.6]}
         target={target}
         map={gobo}
-        angle={0.21}
+        angle={rightWindow ? 0.31 : 0.21}
         penumbra={0.2}
         decay={0}
         intensity={2.4}
         castShadow
         shadow-mapSize={[1024, 1024]}
+        shadow-radius={3}
+        shadow-normalBias={0.004}
         shadow-bias={-0.0004}
       />
     </>

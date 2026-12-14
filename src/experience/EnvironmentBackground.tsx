@@ -43,7 +43,7 @@ export function EnvironmentBackground({ theme, mix }: { theme: BackgroundThemeId
   })
 
   return (
-    <mesh name="Environment backdrop" renderOrder={-1000} frustumCulled={false} raycast={() => undefined}>
+    <mesh name="Environment backdrop" renderOrder={1000} frustumCulled={false} raycast={() => undefined}>
       <planeGeometry args={[2, 2]} />
       <shaderMaterial
         ref={material}
@@ -51,7 +51,6 @@ export function EnvironmentBackground({ theme, mix }: { theme: BackgroundThemeId
         fragmentShader={fragmentShader}
         uniforms={uniforms}
         depthWrite={false}
-        depthTest={false}
         toneMapped={false}
         fog={false}
       />

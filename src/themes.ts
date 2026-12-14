@@ -20,7 +20,7 @@ type BackgroundTheme = {
   name: string
   fullName: string
   description: string
-  preview?: string
+  preview: string
   palette: EnvironmentPalette
   night: EnvironmentPalette
 }
@@ -28,26 +28,29 @@ type BackgroundTheme = {
 export const BACKGROUND_THEMES: Record<BackgroundThemeId, BackgroundTheme> = {
   home: {
     id: 'home', name: 'Interior', fullName: 'Quiet bedroom · 温馨卧室',
-    description: 'Soft linen & a little afternoon light',
-    preview: '/images/environments/home-bedroom-008180cd36.webp',
-    palette: { background: '#e6ded2', hemiSky: '#fcf4e7', hemiGround: '#aa9d87', hemiIntensity: 2.2, keyColor: '#fff0d9', keyIntensity: 2.15, fillColor: '#e3e9e5', fillIntensity: 1.25, lampMultiplier: 0.8, lampWarmth: '#ffe4c1' },
-    night: { background: '#888071', hemiSky: '#eadbc5', hemiGround: '#9b8f7d', hemiIntensity: 1.5, keyColor: '#f6e2c7', keyIntensity: 1.0, fillColor: '#d0dddf', fillIntensity: 0.95, lampMultiplier: 0.7, lampWarmth: '#ffe4c1' },
+    description: 'Walnut & warm linen',
+    preview: '/images/environments/home-bedroom-967f253bea.webp',
+    palette: { background: '#e6ded2', hemiSky: '#fff7ed', hemiGround: '#ac927e', hemiIntensity: 1.58, keyColor: '#ffedcf', keyIntensity: 1.74, fillColor: '#dae8ff', fillIntensity: 0.71, lampMultiplier: 0.8, lampWarmth: '#ffe4c1' },
+    night: { background: '#454955', hemiSky: '#a7bad4', hemiGround: '#886853', hemiIntensity: 1.2, keyColor: '#b1cfff', keyIntensity: 0.55, fillColor: '#b9cdef', fillIntensity: 0.48, lampMultiplier: 0.72, lampWarmth: '#ffca89' },
   },
   aurora: {
     id: 'aurora', name: 'Aurora', fullName: 'Northern lights · 极光',
-    description: 'Quiet skies above the Arctic',
+    description: 'Northern lights',
+    preview: '/images/environments/aurora-6ce40f7e06.webp',
     palette: { background: '#101e2a', hemiSky: '#c4dcd7', hemiGround: '#788892', hemiIntensity: 1.65, keyColor: '#e3ebf0', keyIntensity: 1.25, fillColor: '#adccc6', fillIntensity: 0.9, lampMultiplier: 0.85, lampWarmth: '#ffe6c7' },
     night: { background: '#0c1720', hemiSky: '#b8d4d0', hemiGround: '#6f7d89', hemiIntensity: 1.25, keyColor: '#d1dbe4', keyIntensity: 0.85, fillColor: '#abc8c1', fillIntensity: 0.8, lampMultiplier: 0.9, lampWarmth: '#ffe6c7' },
   },
   prairie: {
     id: 'prairie', name: 'Meadow', fullName: 'Open grassland · 草原',
-    description: 'Rolling hills, a slow summer breeze',
+    description: 'Alpine foothills',
+    preview: '/images/environments/prairie-b348b249b5.webp',
     palette: { background: '#b7c2bd', hemiSky: '#f5efdc', hemiGround: '#969775', hemiIntensity: 2.25, keyColor: '#fff0d1', keyIntensity: 2.3, fillColor: '#dce5e6', fillIntensity: 1.15, lampMultiplier: 0.65, lampWarmth: '#ffe5bd' },
     night: { background: '#454e50', hemiSky: '#dedac8', hemiGround: '#7d816c', hemiIntensity: 1.35, keyColor: '#f1dfbf', keyIntensity: 0.9, fillColor: '#cad7e1', fillIntensity: 0.85, lampMultiplier: 0.8, lampWarmth: '#ffe5bd' },
   },
   ocean: {
     id: 'ocean', name: 'Coast', fullName: 'Coastal horizon · 海边',
-    description: 'Sea mist & silver-blue water',
+    description: 'Sunlit water',
+    preview: '/images/environments/ocean-c60465f645.webp',
     palette: { background: '#b3c9ca', hemiSky: '#f1f4ee', hemiGround: '#889da3', hemiIntensity: 2.3, keyColor: '#fff2da', keyIntensity: 2.4, fillColor: '#d3e6ea', fillIntensity: 1.25, lampMultiplier: 0.65, lampWarmth: '#ffe7c6' },
     night: { background: '#3e535e', hemiSky: '#cedde2', hemiGround: '#718a95', hemiIntensity: 1.35, keyColor: '#e6e3d7', keyIntensity: 0.9, fillColor: '#c5d8e3', fillIntensity: 0.9, lampMultiplier: 0.8, lampWarmth: '#ffe7c6' },
   },

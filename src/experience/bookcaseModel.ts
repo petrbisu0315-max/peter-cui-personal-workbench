@@ -5,7 +5,7 @@ import books from '../data/books.json'
 import { createCanvas, createWoodTexture, random, toTexture } from './surfaces'
 
 /**
- * Wall-mounted bookcase: two slotted standards, five teak shelves, books and a few objects.
+ * Wall-mounted bookcase: two slotted standards, five walnut shelves, books and a few objects.
  *
  * Replaces the scanned `PROP_Bookcase_GLB`, whose single 2K atlas left every spine a smear.
  * The shelves keep the scan's measured positions and outer bounds. Spines are painted into
@@ -22,7 +22,10 @@ const SHELF_LEFT = -1.683
 const SHELF_RIGHT = 0.951
 const SHELF_BACK = -3.29
 const SHELF_FRONT = -2.986
-const SHELF_THICKNESS = 0.054
+const SHELF_THICKNESS = 0.049
+const SIDE = 0.048
+const INNER_LEFT = SHELF_LEFT + SIDE + .006
+const INNER_RIGHT = SHELF_RIGHT - SIDE - .006
 /** Top surface of each shelf, top to bottom. */
 export const SHELF_TOPS = [4.012, 3.685, 3.375, 3.05, 2.733]
 const STANDARD_X = [-0.886, 0.48]
@@ -49,8 +52,6 @@ const GENERIC_COLORS: [string, number][] = [
   ['#c27b2c', 3], ['#4f6b5a', 3],
 ]
 
-/** Characters for the small type on unlabelled spines. */
-const GLYPHS = [...'中国社会文化史论与的现代城市传播媒介电影艺术哲学思想经济政治人类时间空间记忆世界语言写作研究导读集新闻理论批评小说诗歌散文日常生活权力身体技术平台观看叙事']
 
 const ATLAS = 2048
 const CELL_W = 40
@@ -100,12 +101,12 @@ export function planBooks(seed = 21): BookPlacement[] {
     color: SPINE_COLORS[book.id] ?? '#efebe2',
   }))
   const segments: ShelfSegment[] = [
-    { shelf: 1, from: -1.3, to: SHELF_RIGHT - 0.005 },
+    { shelf: 1, from: -1.3, to: INNER_RIGHT },
     { shelf: 2, from: -1.3, to: 0.555 },
-    { shelf: 3, from: SHELF_LEFT + 0.005, to: -0.72 },
-    { shelf: 3, from: 0.175, to: SHELF_RIGHT - 0.005 },
-    { shelf: 4, from: SHELF_LEFT + 0.005, to: -1.205 },
-    { shelf: 4, from: 0.215, to: SHELF_RIGHT - 0.005 },
+    { shelf: 3, from: INNER_LEFT, to: -0.72 },
+    { shelf: 3, from: 0.175, to: INNER_RIGHT },
+    { shelf: 4, from: INNER_LEFT, to: -1.205 },
+    { shelf: 4, from: 0.215, to: INNER_RIGHT },
   ]
   const totalLength = segments.reduce((sum, segment) => sum + segment.to - segment.from, 0)
   const out: BookPlacement[] = []
@@ -119,25 +120,26 @@ export function planBooks(seed = 21): BookPlacement[] {
       // Spread the real books evenly along the shelves rather than bunching them at the top.
       const due = realIndex < real.length && (travelled + x - segment.from) / totalLength >= realIndex / real.length
       const isReal = due
-      const width = isReal ? 0.03 + rand() * 0.016 : 0.014 + rand() ** 1.4 * 0.03
-      if (x + width > segment.to) {
+      const width = isReal ? .036 + rand() * .02 : .021 + rand() ** 1.4 * .037
+      if (x + width > segment.to - .067) {
         const room = segment.to - x
         // A last book leans into whatever space is left, as books do at the end of a row.
         if (room > 0.035) {
           const height = clearance * (0.78 + rand() * 0.1)
-          const depth = 0.17 + rand() * 0.08
-          const angle = Math.min(0.5, Math.asin(Math.min(1, (room - 0.024) / height)))
+          const depth = 0.17 + rand() * 0.068
+          const angle = Math.min(.41, Math.asin(Math.min(1, (room - .029) / height)))
           const lean = new THREE.Matrix4()
-            .makeTranslation(segment.to - 0.002, surface, SHELF_FRONT - 0.012 - depth / 2)
+            .makeTranslation(segment.to - 0.002, surface + .024 * Math.sin(angle), SHELF_FRONT - .045 - depth / 2)
             .multiply(new THREE.Matrix4().makeRotationZ(angle))
             .multiply(new THREE.Matrix4().makeTranslation(-0.012, height / 2, 0))
           out.push({ width: 0.024, height, depth, matrix: lean, spine: { kind: 'generic', color: pickGeneric(), style: Math.floor(rand() * 4) } })
         }
         break
       }
-      const height = Math.min(clearance - 0.012, clearance * (isReal ? 0.82 + rand() * 0.12 : 0.66 + rand() * 0.28))
-      const depth = Math.min(SHELF_FRONT - SHELF_BACK - 0.02, 0.16 + rand() * 0.11)
-      const front = SHELF_FRONT - 0.006 - rand() * 0.014
+      const height = Math.min(clearance - 0.012, clearance * (isReal ? 0.77 + rand() * 0.16 : 0.61 + rand() * 0.33))
+      // Books settle toward the back, with some pulled out from their neighbours.
+      const depth = .158 + rand() * .096
+      const front = Math.min(SHELF_FRONT - .022, SHELF_BACK + .028 + depth + rand() * .047)
       const matrix = new THREE.Matrix4().makeTranslation(x + width / 2, surface + height / 2, front - depth / 2)
       // A slight wobble: books are never perfectly upright.
       matrix.multiply(new THREE.Matrix4().makeRotationZ((rand() - 0.5) * 0.012))
@@ -158,19 +160,19 @@ export function planBooks(seed = 21): BookPlacement[] {
     let y = SHELF_TOPS[shelf]
     for (let index = 0; index < count; index += 1) {
       const thickness = 0.022 + rand() * 0.018
-      const length = (right - left) * (0.86 + rand() * 0.12)
-      const depth = 0.19 + rand() * 0.07
+      const length = (right - left) * (0.81 + rand() * 0.11)
+      const depth = 0.171 + rand() * 0.063
       const matrix = new THREE.Matrix4()
-        .makeTranslation((left + right) / 2 + (rand() - 0.5) * 0.02, y + thickness / 2, SHELF_FRONT - 0.01 - depth / 2)
-        .multiply(new THREE.Matrix4().makeRotationY((rand() - 0.5) * 0.06))
+        .makeTranslation((left + right) / 2 + (rand() - 0.5) * 0.02, y + thickness / 2, SHELF_FRONT - .034 - (index % 3) * .011 - depth / 2)
+        .multiply(new THREE.Matrix4().makeRotationY((rand() - 0.5) * 0.14))
         .multiply(new THREE.Matrix4().makeRotationZ(-Math.PI / 2))
       out.push({ width: thickness, height: length, depth, matrix, spine: { kind: 'generic', color: colors?.[index] ?? pickGeneric(), style: Math.floor(rand() * 4) } })
       y += thickness
     }
   }
-  stack(1, SHELF_LEFT + 0.01, -1.31, 6, ['#a92a26', '#1d1d1f', '#2b2b2d', '#efebe2', '#1d1d1f', '#2a2a2c'])
-  stack(2, SHELF_LEFT + 0.01, -1.31, 7)
-  stack(2, 0.565, SHELF_RIGHT - 0.01, 5, ['#1f3550', '#efebe2', '#f6f4ef', '#dcd6c8', '#efebe2'])
+  stack(1, INNER_LEFT, -1.31, 6, ['#a92a26', '#1d1d1f', '#2b2b2d', '#efebe2', '#1d1d1f', '#2a2a2c'])
+  stack(2, INNER_LEFT, -1.31, 7)
+  stack(2, 0.565, INNER_RIGHT, 5, ['#1f3550', '#efebe2', '#f6f4ef', '#dcd6c8', '#efebe2'])
   stack(3, -0.68, -0.32, 4)
   return out
 }
@@ -181,7 +183,7 @@ function drawSpine(g: CanvasRenderingContext2D, spine: Spine, width: number, hei
   const h = height * 1000
   g.fillStyle = spine.color
   g.fillRect(0, 0, w, h)
-  const dark = luminance(spine.color) > 0.55
+  const dark = luminance(spine.color) > 0.4
   const ink = dark ? '#1f1e1c' : '#f3f0e8'
   // Paper and cloth both have a little tooth.
   for (let index = 0; index < 40; index += 1) {
@@ -226,25 +228,31 @@ function drawSpine(g: CanvasRenderingContext2D, spine: Spine, width: number, hei
       g.fillStyle = accent
       g.fillRect(0, h * 0.12, w, h * 0.22)
     }
-    // Unlabelled books still carry type: a title and an author in small characters.
-    g.fillStyle = spine.style === 1 ? (luminance(accent) > 0.55 ? '#2a2826' : '#f3f0e8') : ink
-    g.globalAlpha = 0.82
-    g.textAlign = 'center'
-    g.textBaseline = 'middle'
-    const glyphs = 3 + Math.floor(rand() * 5)
-    const size = Math.min(w * 0.5, (h * 0.5) / glyphs, 17)
-    const top = spine.style === 1 ? h * 0.13 + size * 0.2 : h * 0.13
-    g.font = `500 ${size}px "Songti SC", "Noto Serif SC", "Source Han Serif SC", SimSun, serif`
-    for (let index = 0; index < glyphs; index += 1) {
-      g.fillText(GLYPHS[Math.floor(rand() * GLYPHS.length)], w / 2, top + size * (index + 0.6))
+    // Blind debossing and foil bands instead of fictitious titles.
+    g.fillStyle = dark ? '#59422c' : '#dabe83'
+    if (spine.style === 3 || spine.style === 0) {
+      for (const pos of [.1, .125, .78, .81]) g.fillRect(w*.05, h*pos, w*.9, 1.7)
+      g.save()
+      g.translate(w / 2, h * .36)
+      g.rotate(Math.PI / 4)
+      g.fillRect(-w*.13, -w*.13, w*.26, w*.26)
+      g.restore()
     }
-    const small = Math.min(w * 0.34, 9)
-    g.font = `400 ${small}px "PingFang SC", "Noto Sans SC", sans-serif`
-    g.globalAlpha = 0.65
-    for (let index = 0; index < 3; index += 1) g.fillText(GLYPHS[Math.floor(rand() * GLYPHS.length)], w / 2, h * 0.74 + small * (index + 0.5))
-    g.globalAlpha = 1
+    if (spine.style === 2) {
+      g.fillStyle = accent
+      g.fillRect(w * .22, h * .22, w * .56, h * .18)
+    }
+    g.fillRect(w * .32, h * .9, w * .36, h * .033)
   }
   g.fillStyle = turn
+  g.fillRect(0, 0, w, h)
+  const shade = g.createLinearGradient(0, 0, 0, h)
+  shade.addColorStop(0, '#1d120a66')
+  shade.addColorStop(.24, '#26140709')
+  shade.addColorStop(.74, '#26140700')
+  shade.addColorStop(.95, '#27160828')
+  shade.addColorStop(1, '#2512059c')
+  g.fillStyle = shade
   g.fillRect(0, 0, w, h)
 }
 
@@ -275,29 +283,46 @@ function paintAtlas(placements: BookPlacement[]) {
   return texture
 }
 
-/** One box per book, merged; the spine (+z) gets the book's own cell of the atlas. */
+/** Hard covers, recessed leaves and a rounded binding share one atlas and draw call. */
 export function createBooksGeometry(placements: BookPlacement[]) {
-  const cellRect = (cell: number) => {
-    const column = cell % COLUMNS
-    const row = Math.floor(cell / COLUMNS)
-    return { u0: (column * CELL_W) / ATLAS, u1: ((column + 1) * CELL_W) / ATLAS, v0: 1 - ((row + 1) * CELL_H) / ATLAS, v1: 1 - (row * CELL_H) / ATLAS }
-  }
-  const pages = cellRect(0)
-  const pieces = placements.map((book, index) => {
-    const geometry = new THREE.BoxGeometry(book.width, book.height, book.depth)
-    const uv = geometry.getAttribute('uv')
-    const spine = cellRect(index + 1)
-    // Covers take a sliver at the spine's edge, so cloth colour and bands wrap round.
-    const cover = { ...spine, u0: spine.u0 + 1 / ATLAS, u1: spine.u0 + 2 / ATLAS }
-    for (let face = 0; face < 6; face += 1) {
-      const rect = face === 4 ? spine : face <= 1 ? cover : pages
-      for (let corner = 0; corner < 4; corner += 1) {
-        const vertex = face * 4 + corner
-        uv.setXY(vertex, rect.u0 + uv.getX(vertex) * (rect.u1 - rect.u0), rect.v0 + uv.getY(vertex) * (rect.v1 - rect.v0))
+  const pieces: THREE.BufferGeometry[] = []
+  placements.forEach(({ width, height, depth, matrix }, index) => {
+    const cell = index + 1
+    const col = (cell % COLUMNS) * CELL_W
+    const row = Math.floor(cell / COLUMNS) * CELL_H
+    const board = Math.min(.0027, width * .096)
+    const bulge = width * .16
+    const make = (geometry: THREE.BoxGeometry, finish: 'paper' | 'binding' | 'cover', x: number, z: number) => {
+      const { position, normal, uv } = geometry.attributes
+      for (let i = 0; i < uv.count; i++) {
+        const u = uv.getX(i), v = uv.getY(i)
+        if (finish === 'paper') {
+          uv.setXY(i, (3 + u * (CELL_W - 6)) / ATLAS, 1 - (3 + v * (CELL_H - 6)) / ATLAS)
+          continue
+        }
+        const face = finish === 'binding' && normal.getZ(i) > .9
+        const t = 2 * position.getX(i) / width
+        if (finish === 'binding' && position.getZ(i) > 0) {
+          position.setZ(i, position.getZ(i) + bulge * (1 - t*t))
+          if (face) {
+            const slope = 4 * bulge * t / width
+            const length = Math.hypot(1, slope)
+            normal.setXYZ(i, slope / length, 0, 1 / length)
+          }
+        }
+        const clothU = face ? 1.5 + u * (CELL_W - 3) : 3 + u * 2
+        uv.setXY(i, (col + clothU) / ATLAS, 1 - (row + 2 + (1-v) * (CELL_H - 4)) / ATLAS)
       }
+      geometry.translate(x, 0, z).applyMatrix4(matrix)
+      pieces.push(geometry)
     }
-    geometry.applyMatrix4(book.matrix)
-    return geometry
+    const bind = .009
+    const d = depth - bulge - bind
+    make(new THREE.BoxGeometry(width - 2 * board, height - .007, d - .004), 'paper', 0, .002 - (bulge + bind) / 2)
+    for (const side of [-1, 1]) {
+      make(new THREE.BoxGeometry(board, height, d), 'cover', side * (width - board) / 2, -(bulge + bind) / 2)
+    }
+    make(new THREE.BoxGeometry(width, height, bind, 4), 'binding', 0, depth / 2 - bulge - bind / 2)
   })
   const merged = mergeGeometries(pieces)
   pieces.forEach((piece) => piece.dispose())
@@ -329,8 +354,16 @@ export function createBookcase() {
     return mesh
   }
 
-  const teak = track(standard({ color: canPaint ? 0xffffff : 0xa8692f, roughness: 0.5 }, 'Bookcase teak'))
-  if (canPaint) teak.map = track(createWoodTexture(77, ['#6b3a17', '#a2632b', '#c48647'], 2048, 128))
+  // The gaps between books belong to the same target as the spines and shelves.
+  const hitArea = new THREE.Mesh(
+    track(new THREE.PlaneGeometry(2.63, 1.44)),
+    track(new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide })),
+  )
+  hitArea.position.set(-0.366, 3.4, -3.28)
+  group.add(hitArea)
+
+  const walnut = track(standard({ color: canPaint ? 0xffffff : 0x7c4928, roughness: .39 }, 'Bookcase walnut'))
+  if (canPaint) walnut.map = track(createWoodTexture(77, ['#381f12', '#764329', '#ad7351'], 2048, 128))
   const bronze = track(standard({ color: 0x3b342d, roughness: 0.42, metalness: 0.75 }, 'Bookcase standard'))
   if (canPaint) {
     const [canvas, g] = createCanvas(16, 512)
@@ -351,11 +384,43 @@ export function createBookcase() {
     })
   })
   SHELF_TOPS.forEach((top, index) => {
-    add(new RoundedBoxGeometry(SHELF_RIGHT - SHELF_LEFT, SHELF_THICKNESS, SHELF_FRONT - SHELF_BACK, 3, 0.007), teak, `BOOKCASE_Shelf${index}`, (SHELF_LEFT + SHELF_RIGHT) / 2, top - SHELF_THICKNESS / 2, (SHELF_BACK + SHELF_FRONT) / 2)
+    add(new RoundedBoxGeometry(SHELF_RIGHT - SHELF_LEFT, SHELF_THICKNESS, SHELF_FRONT - SHELF_BACK, 2, 0.006), walnut, `BOOKCASE_Shelf${index}`, (SHELF_LEFT + SHELF_RIGHT) / 2, top - SHELF_THICKNESS / 2, (SHELF_BACK + SHELF_FRONT) / 2)
   })
 
+  const width = SHELF_RIGHT - SHELF_LEFT
+  const center = (SHELF_LEFT + SHELF_RIGHT) / 2
+  const depth = SHELF_FRONT - SHELF_BACK
+  const lining = track(standard({ color: 0x674635, roughness: .81 }, 'Recessed walnut backing'))
+  if (canPaint) {
+    const [canvas, g] = createCanvas(512, 128)
+    const falloff = g.createLinearGradient(0, 0, 0, 128)
+    falloff.addColorStop(0, '#352719')
+    falloff.addColorStop(.28, '#a38a79')
+    falloff.addColorStop(.67, '#ebded2')
+    falloff.addColorStop(1, '#6e5341')
+    g.fillStyle = falloff
+    g.fillRect(0, 0, 512, 128)
+    const edge = g.createLinearGradient(0, 0, 512, 0)
+    edge.addColorStop(0, '#1c1209cc')
+    edge.addColorStop(.08, '#23140900')
+    edge.addColorStop(.92, '#23140900')
+    edge.addColorStop(1, '#1c1209cc')
+    g.fillStyle = edge
+    g.fillRect(0, 0, 512, 128)
+    lining.map = track(toTexture(canvas, true))
+  }
+  // Full-depth ends reveal the thickness of the cabinet from an oblique angle.
+  for (const [i, top] of SHELF_TOPS.entries()) {
+    if (i === 0) continue
+    const h = SHELF_TOPS[i - 1] - SHELF_THICKNESS - top
+    for (const side of [-1, 1]) {
+      add(new RoundedBoxGeometry(SIDE, h, depth - .012, 1, .004), walnut,
+        `BOOKCASE_Jamb${i}_${side}`, center + side * (width - SIDE - .008) / 2, top + h / 2, SHELF_BACK + (depth - .012) / 2)
+    }
+    add(new THREE.BoxGeometry(width - SIDE * 2, h, .014), lining, `BOOKCASE_Back${i}`, center, top + h / 2, SHELF_BACK + .007)
+  }
   const placements = planBooks()
-  const paper = track(standard({ color: canPaint ? 0xffffff : 0xece5d3, roughness: 0.82 }, 'Book paper'))
+  const paper = track(standard({ color: canPaint ? 0xe8e4de : 0xece5d3, roughness: 0.82 }, 'Book paper'))
   if (canPaint) paper.map = track(paintAtlas(placements))
   add(createBooksGeometry(placements), paper, 'BOOKCASE_Books', 0, 0, 0)
 
@@ -386,8 +451,8 @@ export function createBookcase() {
   )
   photo.position.set(0, 0.006, 0.0096)
   frame.add(photo)
-  frame.position.set(-0.07, SHELF_TOPS[3] + frameH / 2 * Math.cos(0.1) + 0.001, SHELF_BACK + 0.06)
-  frame.rotation.x = -0.1
+  frame.position.set(-0.07, SHELF_TOPS[3] + frameH / 2 * Math.cos(0.1) + 0.001, SHELF_BACK + 0.12)
+  frame.rotation.set(-.1, -.16, 0)
   group.add(frame)
 
   // Shelf 4: a glazed bud vase, a face-out book, two river stones and a rattan basket.
@@ -412,8 +477,8 @@ export function createBookcase() {
   coverMesh.castShadow = true
   coverMesh.receiveShadow = true
   faceOut.add(coverMesh)
-  faceOut.position.set(-0.86, SHELF_TOPS[4] + (coverH / 2) * Math.cos(0.12) + 0.001, SHELF_BACK + 0.045)
-  faceOut.rotation.x = -0.12
+  faceOut.position.set(-0.86, SHELF_TOPS[4] + (coverH / 2) * Math.cos(0.12) + 0.001, SHELF_BACK + 0.13)
+  faceOut.rotation.set(-.12, .17, 0)
   group.add(faceOut)
 
   const stone = track(standard({ color: 0x9a958c, roughness: 0.78 }, 'Stone'))
@@ -456,7 +521,7 @@ export function createBookcase() {
     }
     const weaveTexture = track(toTexture(canvas, true))
     weaveTexture.wrapS = weaveTexture.wrapT = THREE.RepeatWrapping
-    weaveTexture.repeat.set(4, 2)
+    weaveTexture.repeat.set(1.15, .56)
     rattan.map = weaveTexture
   }
   add(new RoundedBoxGeometry(0.33, 0.15, 0.22, 3, 0.02), rattan, 'BOOKCASE_Basket', 0.005, SHELF_TOPS[4] + 0.075, -3.13)

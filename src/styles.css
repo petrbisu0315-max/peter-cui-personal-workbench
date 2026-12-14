@@ -38,7 +38,7 @@ button { color: inherit; }
 .brand-zone { justify-self: start; }
 .brand-title { color: inherit; font: 400 26px/1 "Libre Caslon Display", "Songti SC", serif; letter-spacing: -.02em; }
 .top-nav-tabs { display: flex; align-items: center; gap: 28px; }
-.nav-tab-btn { padding: 10px 0; border: 0; border-bottom: 1px solid transparent; background: transparent; color: inherit; font: 500 12px Manrope, sans-serif; cursor: pointer; }
+.nav-tab-btn { padding: 10px 2px; min-height: 44px; border: 0; border-bottom: 1px solid transparent; background: transparent; color: inherit; font: 600 13px Manrope, sans-serif; cursor: pointer; transition: border-color .2s; }
 .nav-tab-btn:hover, .nav-tab-btn.is-active { border-color: currentColor; }
 .room-bar-right { display: flex; justify-self: end; align-items: center; gap: 12px; }
 .lighting-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--chrome-ink) 18%, transparent); border-radius: 6px; background: var(--chrome); color: var(--chrome-ink); font: 500 11px Manrope, sans-serif; cursor: pointer; }
@@ -77,11 +77,11 @@ button { color: inherit; }
 .environment-options { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 14px; }
 .environment-option { position: relative; min-width: 0; display: grid; gap: 5px; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
 .environment-preview { display: block; position: relative; width: 100%; aspect-ratio: 1.7; overflow: hidden; border-radius: 5px; border: 2px solid transparent; }
-.environment-option[aria-checked="true"] .environment-preview { border-color: var(--chrome-ink); }
+.environment-option[aria-checked="true"] .environment-preview { outline: 2px solid var(--chrome-ink); outline-offset: 2px; }
 .environment-preview img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .35s; }
 .environment-option:hover img { transform: scale(1.04); }
-.environment-option strong { font: 600 12px Manrope, sans-serif; margin-top: 3px; }
-.environment-option small { font: 400 10px/1.5 Manrope, sans-serif; color: var(--chrome-muted); }
+.environment-option strong { font: 600 14px Manrope, sans-serif; margin-top: 4px; }
+.environment-option small { font: 400 12px/1.4 Manrope, sans-serif; color: var(--chrome-muted); }
 .environment-check { position: absolute; right: 5px; bottom: 5px; display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; background: var(--chrome); color: var(--chrome-ink); font-size: 11px; }
 .environment-menu-note { margin: 18px 0 0; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--chrome-ink) 12%, transparent); color: var(--chrome-muted); font-size: 10px; }
 @keyframes environment-reveal { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: none; } }
@@ -281,7 +281,8 @@ button { color: inherit; }
   .room-bar-right { gap: 7px; }
   .nav-tab-btn { min-height: 38px; font-size: 12px; }
   .environment-trigger { gap: 6px; }
-  .environment-menu { top: 64px; right: 12px; max-width: calc(100vw - 24px); }
+  .environment-menu { top: 66px; right: 12px; padding: 18px; max-width: calc(100vw - 24px); }
+  .environment-trigger, .lighting-toggle, .share-trigger, .panel-close, .panel-footer button { min-height: 44px; min-width: 44px; }
   .lighting-toggle { min-width: 40px; padding: 8px; }
   .lighting-toggle span { display: none; }
   .panel-backdrop { padding: 0; }
@@ -291,8 +292,10 @@ button { color: inherit; }
   .detail-card-header { flex-direction: column; }
   .detail-title-group h2 { font-size: 24px; }
   .resume-toolbar { flex-direction: column; align-items: stretch; }
-  .view-switch-tabs { flex-direction: column; }
-  .resume-download-group { flex-direction: column; }
+  .view-switch-tabs, .resume-download-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .view-switch-tabs button, .resume-download-group a { min-height: 44px; padding-inline: 6px; text-align: center; }
+  .research-list article { grid-template-columns: 72px minmax(0, 1fr); gap: 14px; }
+  .research-list h3 { font-size: 19px; line-height: 1.45; }
   .resume-primary-btn, .resume-ghost-btn { justify-content: center; }
 }
 
@@ -300,4 +303,9 @@ button { color: inherit; }
 .screen-exit:hover { background: var(--rust); }
 .screen-exit kbd { padding: 3px 6px; border-radius: 5px; font: 500 11px/1 "DM Mono", monospace; background: rgba(244,240,232,.14); }
 @keyframes screen-exit-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (max-width: 375px) {
+  .environment-swatch { display: none; }
+  .room-bar { padding-inline: 10px; }
+  .room-bar-right { gap: 4px; }
+}
 @media (prefers-reduced-motion: reduce) { .screen-exit { animation: none; } }

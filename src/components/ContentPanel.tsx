@@ -509,7 +509,7 @@ export function ContentPanel({ hotspot, onClose }: Props) {
       >
         <header className="panel-header">
           <div>
-            <span>{hotspotMeta[hotspot]?.index ?? '01'} / 08</span>
+            <span>{hotspotMeta[hotspot].index} / {String(Object.keys(hotspotMeta).length).padStart(2, '0')}</span>
             <h2 id={titleId}>{hotspotMeta[hotspot]?.label ?? 'Details'}</h2>
           </div>
           <button

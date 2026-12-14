@@ -1,182 +1,253 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { brushedMetal, finish, lensInterior, lensLettering, pebbleGrain } from './deskFinishes'
 
-/**
- * The desk camera, built from rounded primitives and lathe-turned dials and lens.
- *
- * The GLB camera was a 500,000-triangle scan; cutting it down for load time left the body's
- * flat plates and straight edges ragged. Rounded boxes and surfaces of revolution keep every
- * edge exact at a few thousand triangles.
- *
- * Frame: origin at the centre of the underside, +Y up, +Z toward the lens, +X to the right of
- * the camera as seen from the front. Units match the room model.
- */
-
-/** Hotspots resolve by object name, so the modelled camera keeps the scanned one's. */
+/** Compact metal rangefinder. The origin is at the sole, +Z is the optical axis. */
 export const CAMERA_NODE_NAME = 'PROP_Camera_GLB'
-
 export const BODY_WIDTH = 0.557
-export const BODY_DEPTH = 0.22
-const PLATE = 0.014
-const LEATHER_TOP = 0.195
-const DECK_TOP = 0.265
+export const BODY_DEPTH = 0.156
 export const PRISM_TOP = 0.315
-/** Optical axis height. */
-const AXIS_Y = 0.112
+export const LENS_LENGTH = 0.078
+const AXIS_Y = 0.135
 const FRONT = BODY_DEPTH / 2
-const BACK = -BODY_DEPTH / 2
-export const LENS_LENGTH = 0.085
+const TIP = FRONT + 0.011 + LENS_LENGTH
 
-function material(options: THREE.MeshStandardMaterialParameters, name: string) {
-  const result = new THREE.MeshStandardMaterial(options)
-  result.name = name
-  return result
-}
-
-/** A surface of revolution about the Z axis from (radius, z) pairs, starting at `z0`. */
-function turned(profile: [number, number][], segments = 48) {
+function turned(profile: [number, number][]) {
   const points = profile.map(([radius, z]) => new THREE.Vector2(radius, z))
-  const geometry = new THREE.LatheGeometry(points, segments)
-  geometry.rotateX(Math.PI / 2)
-  return geometry
+  return new THREE.LatheGeometry(points, 64).rotateX(Math.PI / 2)
 }
 
-/** Ridges of a knurled ring, as a profile along the axis. */
-function ribbed(radius: number, from: number, to: number, count: number, depth: number): [number, number][] {
-  const out: [number, number][] = [[radius - depth, from]]
-  const step = (to - from) / count
-  for (let i = 0; i < count; i += 1) {
-    const z = from + i * step
-    out.push([radius, z + step * 0.15], [radius, z + step * 0.55], [radius - depth, z + step * 0.7])
+/** Axial flutes, with a smooth bevel at either edge. Shared geometry for both top dials. */
+function knurled(radius: number, length: number, teeth: number, depth: number) {
+  const profile = [
+    new THREE.Vector2(radius - depth, 0), new THREE.Vector2(radius, 0.002),
+    new THREE.Vector2(radius, length - 0.002), new THREE.Vector2(radius - depth, length),
+  ]
+  const part = new THREE.LatheGeometry(profile, teeth * 3)
+  const pos = part.attributes.position
+  for (let i = 0; i < pos.count; i += 12) {
+    for (const j of [i + 1, i + 2]) {
+      pos.setXYZ(j, pos.getX(j) * (1 - depth / radius), pos.getY(j), pos.getZ(j) * (1 - depth / radius))
+    }
   }
-  out.push([radius - depth, to])
-  return out
+  part.computeVertexNormals()
+  return part
+}
+
+function dialMarks(exposure: boolean) {
+  return finish(256, 256, ctx => {
+    ctx.translate(128, 128)
+    ctx.fillStyle = '#e1e2e0'
+    ctx.fillRect(-128, -128, 256, 256)
+    ctx.textAlign = 'center'
+    ctx.font = exposure ? 'bold 26px Arial' : 'bold 17px Arial'
+    const labels = exposure ? ['C', '+3', '+2', '+1', '0', '−1', '−2', '−3']
+      : ['A', '4000', '2000', '1000', '500', '250', '125', '60', '30', '15', '8', '4', 'T', 'B']
+    for (const label of labels) {
+      ctx.fillStyle = label === 'A' ? '#bd3823' : '#191c1e'
+      ctx.fillRect(-1.8, -125, 3.6, 14)
+      ctx.fillText(label, 0, -84)
+      ctx.rotate(Math.PI * 2 / labels.length)
+    }
+  })
+}
+
+// A plan-view radius wraps around the body without rounding off the thin metal seams.
+function shell(width: number, depth: number, height: number, radius: number, bevel: number) {
+  const shape = new THREE.Shape()
+  const x = width / 2 - bevel, z = depth / 2 - bevel, r = radius - bevel
+  shape.moveTo(x - r, z)
+  shape.lineTo(-x + r, z)
+  shape.quadraticCurveTo(-x, z, -x, z - r)
+  shape.lineTo(-x, -z + r)
+  shape.quadraticCurveTo(-x, -z, -x + r, -z)
+  shape.lineTo(x - r, -z)
+  shape.quadraticCurveTo(x, -z, x, -z + r)
+  shape.lineTo(x, z - r)
+  shape.quadraticCurveTo(x, z, x - r, z)
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: height - 2 * bevel, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 8,
+  }).center().rotateX(-Math.PI / 2)
+  const pos = geo.attributes.position
+  const normal = geo.attributes.normal
+  for (let i = 0; i < pos.count; i++) {
+    const u = Math.abs(normal.getX(i)) > .7 ? pos.getZ(i) : pos.getX(i)
+    const v = Math.abs(normal.getY(i)) > .7 ? pos.getZ(i) : pos.getY(i)
+    geo.attributes.uv.setXY(i, .5 + u / width, .5 + v / Math.max(depth, height))
+  }
+  return geo
+}
+
+function finderTint() {
+  return finish(192, 128, ctx => {
+    const tint = ctx.createLinearGradient(40, 0, 124, 128)
+    tint.addColorStop(0, '#0c141b')
+    tint.addColorStop(.31, '#32444e')
+    tint.addColorStop(.34, '#152733')
+    tint.addColorStop(1, '#04090b')
+    ctx.fillStyle = tint
+    ctx.fillRect(0, 0, 192, 128)
+    ctx.fillStyle = '#92cbc94d'
+    ctx.fillRect(138, 10, 18, 38)
+    ctx.fillRect(158, 10, 12, 38)
+  })
 }
 
 export function createCameraModel() {
   const group = new THREE.Group()
   group.name = CAMERA_NODE_NAME
-  const disposables: { dispose: () => void }[] = []
-  const track = <T extends { dispose: () => void }>(item: T) => {
-    disposables.push(item)
-    return item
-  }
-
-  const leather = track(material({ color: 0x18191c, metalness: 0.05, roughness: 0.82 }, 'Camera leatherette'))
-  const silver = track(material({ color: 0xc6c9ce, metalness: 0.55, roughness: 0.36 }, 'Camera silver'))
-  const darkMetal = track(material({ color: 0x25272b, metalness: 0.5, roughness: 0.4 }, 'Camera dark metal'))
-  const lensBlack = track(material({ color: 0x111214, metalness: 0.3, roughness: 0.5 }, 'Camera lens barrel'))
-  const accent = track(material({ color: 0xc8422b, metalness: 0.1, roughness: 0.45 }, 'Camera accent'))
-  const glass = track(
-    new THREE.MeshPhysicalMaterial({ color: 0x0b1018, metalness: 0, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.05 }),
-  )
-  glass.name = 'Camera glass'
-
-  const add = (geometry: THREE.BufferGeometry, mat: THREE.Material, name: string, x: number, y: number, z: number) => {
-    track(geometry)
-    const mesh = new THREE.Mesh(geometry, mat)
+  const alloy = (color: number, metalness: number, roughness: number) =>
+    new THREE.MeshStandardMaterial({ color, metalness, roughness })
+  const leather = alloy(0x515156, 0.03, 0.76)
+  leather.map = leather.bumpMap = pebbleGrain()
+  leather.bumpScale = 0.003
+  const silver = alloy(0xf2f5ff, 0.59, 0.38)
+  silver.map = finish(512, 128, brushedMetal)
+  const chrome = alloy(0xd1d2d1, 0.89, 0.19)
+  const black = alloy(0x16171b, 0.36, 0.48)
+  const gunmetal = alloy(0x3a3d42, 0.73, 0.31)
+  const glass = new THREE.MeshPhysicalMaterial({
+    color: 0x122832, metalness: 0.22, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.06,
+  })
+  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, name: string, x: number, y: number, z: number) => {
+    const mesh = new THREE.Mesh(geo, mat)
     mesh.name = name
     mesh.position.set(x, y, z)
     mesh.castShadow = true
-    mesh.receiveShadow = true
     group.add(mesh)
     return mesh
   }
-  const box = (w: number, h: number, d: number, r: number) => new RoundedBoxGeometry(w, h, d, 3, r)
-
-  // Body: silver base plate, black leatherette, silver top deck.
-  add(box(BODY_WIDTH, PLATE, BODY_DEPTH, 0.006), silver, 'CAMERA_BasePlate', 0, PLATE / 2, 0)
-  add(box(BODY_WIDTH - 0.002, LEATHER_TOP - PLATE, BODY_DEPTH - 0.002, 0.012), leather, 'CAMERA_Body', 0, (PLATE + LEATHER_TOP) / 2, 0)
-  add(box(BODY_WIDTH, DECK_TOP - LEATHER_TOP, BODY_DEPTH, 0.01), silver, 'CAMERA_TopDeck', 0, (LEATHER_TOP + DECK_TOP) / 2, 0)
-
-  // Right-hand grip, proud of the front face.
-  add(box(0.07, 0.165, 0.05, 0.02), leather, 'CAMERA_Grip', -0.2415, 0.108, FRONT - 0.012)
-
-  // Viewfinder prism with its hot shoe and eyepiece.
-  add(box(0.17, PRISM_TOP - DECK_TOP + 0.008, 0.13, 0.022), silver, 'CAMERA_Prism', 0, (DECK_TOP + PRISM_TOP) / 2 - 0.004, -0.012)
-  add(box(0.05, 0.005, 0.045, 0.002), darkMetal, 'CAMERA_HotShoe', 0, PRISM_TOP + 0.002, -0.012)
-  add(box(0.062, 0.042, 0.018, 0.008), leather, 'CAMERA_Eyecup', -0.04, 0.275, BACK + 0.04)
-
-  // Strap lugs at either end of the top deck.
-  ;[-1, 1].forEach((side) => {
-    add(box(0.016, 0.034, 0.034, 0.006), darkMetal, `CAMERA_Lug${side > 0 ? 'R' : 'L'}`, side * (BODY_WIDTH / 2 + 0.003), 0.222, 0)
-  })
-
-  // Back screen.
-  add(box(0.31, 0.15, 0.006, 0.004), glass, 'CAMERA_Screen', 0.04, 0.108, BACK - 0.0005)
-
-  // Dials: shutter speed on the left over a drive dial, exposure compensation and shutter release
-  // on the right.
-  const dialProfile = (radius: number, height: number): [number, number][] => [
-    [0, 0],
-    [radius - 0.003, 0],
-    [radius, 0.003],
-    ...ribbed(radius, 0.003, height - 0.003, 18, 0.0025),
-    [radius, height - 0.003],
-    [radius - 0.003, height],
-    [0, height],
-  ]
-  const dial = (radius: number, height: number, mat: THREE.Material, name: string, x: number, y: number, z: number) => {
-    const geometry = track(new THREE.LatheGeometry(dialProfile(radius, height).map(([r, h]) => new THREE.Vector2(r, h)), 40))
-    const mesh = new THREE.Mesh(geometry, mat)
-    mesh.name = name
-    mesh.position.set(x, y, z)
-    mesh.castShadow = true
-    group.add(mesh)
+  const box = (w: number, h: number, d: number, r: number) => new RoundedBoxGeometry(w, h, d, 2, r)
+  // Silver X100VI-style shoulders, leather wrap and shallow front grip.
+  add(shell(BODY_WIDTH, BODY_DEPTH, .013, .039, .002), silver, 'CAMERA_BasePlate', 0, .0065, 0)
+  add(shell(.556, BODY_DEPTH, .203, .039, .002), leather, 'CAMERA_Body', 0, .114, 0)
+  add(shell(BODY_WIDTH, BODY_DEPTH, .081, .039, .002), silver, 'CAMERA_TopDeck', 0, .255, 0)
+  add(box(.086, .201, .048, .021), leather, 'CAMERA_Grip', -.225, .114, FRONT - .007)
+  add(box(.305, .168, .009, .004), black, 'CAMERA_ScreenFrame', .04, .119, -FRONT)
+  add(box(.293, .156, .003, .001), glass, 'CAMERA_Screen', .04, .119, -FRONT - .005)
+  add(box(.084, .012, .081, .003), gunmetal, 'CAMERA_Shoe', .029, .301, -.028)
+  for (const side of [-1, 1]) {
+    add(box(.013, .011, .083, .002), chrome, 'CAMERA_Rail', .029 + side * .034, .311, -.028)
+    add(new THREE.CylinderGeometry(.012, .012, .014, 24), chrome, 'CAMERA_Lug', side * .281, .229, -.016).rotation.z = Math.PI / 2
+    add(new THREE.CircleGeometry(.003, 16), black, 'CAMERA_Mic', .03 + side * .082, .266, FRONT + .0005)
   }
-  dial(0.046, 0.016, darkMetal, 'CAMERA_DriveDial', -0.195, DECK_TOP, 0.012)
-  dial(0.034, 0.032, silver, 'CAMERA_ShutterDial', -0.195, DECK_TOP + 0.016, 0.012)
-  dial(0.033, 0.03, silver, 'CAMERA_ExposureDial', 0.17, DECK_TOP, 0.004)
-  dial(0.015, 0.012, accent, 'CAMERA_ShutterButton', 0.235, DECK_TOP, 0.05)
-  dial(0.022, 0.006, darkMetal, 'CAMERA_ShutterCollar', 0.235, DECK_TOP, 0.05)
+  const frontButton = (x: number, y: number, r: number, z: number, mat: THREE.Material) => {
+    const disc = new THREE.CylinderGeometry(r * .94, r, .006, 36)
+    add(disc, mat, 'CAMERA_Control', x, y, FRONT + z).rotation.x = Math.PI / 2
+  }
+  // Optical finder, central ribbed flash and AF-assist lamp.
+  add(box(.104, .072, .012, .005), black, 'CAMERA_FinderBezel', .187, .254, FRONT)
+  add(box(.094, .061, .008, .004), gunmetal, 'CAMERA_FinderWell', .187, .254, FRONT + .004)
+  const tint = new THREE.MeshPhysicalMaterial({ map: finderTint(), roughness: .12, clearcoat: 1 })
+  add(box(.083, .052, .005, .002), tint, 'CAMERA_Finder', .187, .254, FRONT + .007)
+  const diffuser = finish(256, 64, ctx => {
+    ctx.fillStyle = '#edece1'
+    ctx.fillRect(0, 0, 256, 64)
+    ctx.fillStyle = '#858780'
+    for (let i = 0; i < 256; i += 6) ctx.fillRect(i, 0, 2, 64)
+    ctx.fillRect(0, 30, 256, 2)
+  })
+  add(box(.073, .024, .004, .002), gunmetal, 'CAMERA_FlashTrim', .03, .272, FRONT)
+  add(box(.068, .018, .003, .001), new THREE.MeshStandardMaterial({ map: diffuser, roughness: .23 }), 'CAMERA_Flash', .03, .272, FRONT + .002)
+  frontButton(-.078, .266, .012, .001, gunmetal)
+  frontButton(-.078, .266, .009, .004, glass)
 
-  // Lens: mount flange, barrel, focus ring and front glass, all on the optical axis.
-  const mount = track(turned([[0.074, 0], [0.078, 0.002], [0.078, 0.01], [0.072, 0.012], [0.066, 0.012], [0, 0.012]], 64))
-  const mountMesh = new THREE.Mesh(mount, silver)
-  mountMesh.name = 'CAMERA_Mount'
-  mountMesh.position.set(0, AXIS_Y, FRONT - 0.001)
-  group.add(mountMesh)
+  // Hybrid finder switch, front command dial and focus selector on the side.
+  frontButton(-.138, .231, .024, .002, black)
+  frontButton(-.138, .231, .020, .007, silver)
+  frontButton(-.138, .231, .014, .012, chrome)
+  add(box(.013, .043, .011, .004), black, 'CAMERA_Selector', -.131, .262, FRONT + .006).rotation.z = -.24
+  add(box(.065, .019, .006, .003), black, 'CAMERA_DialSlot', -.211, .25, FRONT)
+  add(knurled(.036, .014, 44, .002), silver, 'CAMERA_CommandDial', -.211, .243, FRONT - .023)
+  add(box(.006, .063, .024, .003), gunmetal, 'CAMERA_FocusSlot', .277, .143, -.008)
+  add(box(.013, .025, .025, .005), black, 'CAMERA_FocusMode', .28, .143, -.008)
 
-  const barrelProfile: [number, number][] = [
-    [0.054, 0],
-    [0.066, 0.003],
-    [0.066, 0.02],
-    ...ribbed(0.07, 0.02, 0.058, 22, 0.003),
-    [0.066, 0.058],
-    [0.066, 0.07],
-    [0.061, 0.074],
-    [0.061, LENS_LENGTH - 0.002],
-    [0.056, LENS_LENGTH],
-    [0.046, LENS_LENGTH],
-    [0.046, LENS_LENGTH - 0.006],
-  ]
-  const barrel = track(turned(barrelProfile, 56))
-  const barrelMesh = new THREE.Mesh(barrel, lensBlack)
-  barrelMesh.name = 'CAMERA_Lens'
-  barrelMesh.position.set(0, AXIS_Y, FRONT + 0.011)
-  barrelMesh.castShadow = true
-  group.add(barrelMesh)
+  // The two milled dials occupy the shutter side, leaving the opposite shoulder for the model engraving.
+  const label = finish(512, 188, ctx => {
+    ctx.fillStyle = '#18191c'
+    ctx.textAlign = 'center'
+    ctx.font = 'bold 76px Arial, sans-serif'
+    ctx.fillText('FUJIFILM', 256, 79)
+    ctx.font = '54px Arial, sans-serif'
+    ctx.fillText('X100VI', 256, 154)
+  })
+  const print = new THREE.MeshStandardMaterial({ map: label, alphaTest: .3, roughness: .65 })
+  const engraving = add(new THREE.PlaneGeometry(.163, .06), print, 'CAMERA_Engraving', .171, .296, 0)
+  engraving.rotation.x = -Math.PI / 2
+  engraving.castShadow = false
+  for (const exposure of [true, false]) {
+    const x = exposure ? -.213 : -.082
+    const z = exposure ? -.034 : -.015
+    const radius = exposure ? .042 : .054
+    const height = exposure ? .018 : .023
+    const marks = new THREE.MeshStandardMaterial({ map: dialMarks(exposure), metalness: .42, roughness: .43 })
+    add(new THREE.CylinderGeometry(radius, radius, .004, 48), black, 'CAMERA_DialBase', x, .296, z)
+    add(knurled(radius, height, 60, .002), silver, 'CAMERA_Dial', x, .298, z)
+    add(new THREE.CircleGeometry(radius - .0018, 64), marks, 'CAMERA_Speeds', x, .298 + height, z).rotation.x = -Math.PI / 2
+    if (!exposure) add(new THREE.CylinderGeometry(.021, .022, .002, 24), chrome, 'CAMERA_DialLock', x, .321, z)
+  }
+  add(new THREE.CylinderGeometry(.026, .028, .011, 32), gunmetal, 'CAMERA_ShutterCollar', -.179, .3, .041)
+  add(new THREE.CylinderGeometry(.02, .021, .01, 32), silver, 'CAMERA_ShutterButton', -.179, .31, .041)
+  add(new THREE.CylinderGeometry(.006, .006, .002, 24), black, 'CAMERA_Thread', -.179, .315, .041)
+  add(new THREE.CylinderGeometry(.011, .012, .005, 24), silver, 'CAMERA_Fn', -.231, .297, .042)
 
-  const element = track(new THREE.CircleGeometry(0.046, 48))
-  const front = new THREE.Mesh(element, glass)
-  front.name = 'CAMERA_LensGlass'
-  front.position.set(0, AXIS_Y, FRONT + 0.011 + LENS_LENGTH - 0.0058)
-  group.add(front)
+  // Slim fixed prime with projecting aperture tabs and a short ribbed silver focus ring.
+  const lens = (geometry: THREE.BufferGeometry, mat: THREE.Material, name: string, z: number) =>
+    add(geometry, mat, 'CAMERA_' + name, 0, AXIS_Y, z)
+  lens(turned([[.116, -.018], [.126, -.003], [.126, .004], [.123, .008], [.111, .008]]), chrome, 'Mount', FRONT)
+  lens(turned([[.114, 0], [.122, .002], [.122, .022], [.118, .025], [.118, .049], [.115, .053],
+    [.115, .072], [.111, .079], [.107, .079], [.105, .073], [.104, .072], [.069, .072],
+    [.069, .048]]), silver, 'Barrel', FRONT + .006)
+  lens(knurled(.121, .024, 96, .003).rotateX(Math.PI / 2), silver, 'FocusRing', FRONT + .032)
+  for (const side of [-1, 1]) {
+    add(box(.016, .048, .019, .004), silver, 'CAMERA_ApertureTab', side * .124, AXIS_Y, FRONT + .019)
+  }
+  for (const [z, r] of [[.029, .12], [.057, .119], [.075, .116]]) {
+    lens(turned([[r - .006, 0], [r, .0005], [r, .002], [r - .006, .0025]]), gunmetal, 'Groove', FRONT + z)
+  }
+  lens(turned([[.104, -.012], [.107, -.004], [.106, 0], [.102, 0], [.102, -.009]]), chrome, 'FilterRim', TIP)
+  const letters = new THREE.MeshStandardMaterial({ map: lensLettering(), roughness: .49 })
+  const ring = new THREE.RingGeometry(.058, .103, 72)
+  const uv = ring.attributes.uv
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, .5 + ring.attributes.position.getX(i) / .206, .5 + ring.attributes.position.getY(i) / .206)
+  }
+  lens(ring, letters, 'Retainer', TIP - .009).castShadow = false
+  lens(turned([[.07, -.018], [.07, -.003], [.058, 0], [.052, 0], [.047, -.005], [.047, -.023]]), black, 'Lens', TIP - .009)
+  const coating = new THREE.MeshPhysicalMaterial({
+    map: lensInterior(), roughness: .073, metalness: .12, clearcoat: 1, clearcoatRoughness: .047,
+    specularColor: 0xa8cdff, envMapIntensity: 1.8,
+  })
+  coating.userData.noHover = true
+  // Concentric subdivisions let the studio window move across the curved glass while orbiting.
+  const dome = new THREE.RingGeometry(0, .065, 64, 12)
+  const vertices = dome.attributes.position
+  for (let i = 0; i < vertices.count; i++) {
+    const x = vertices.getX(i), y = vertices.getY(i)
+    vertices.setZ(i, .018 * (1 - (x*x + y*y) / (.065 * .065)))
+    dome.attributes.uv.setXY(i, .5 + x / .13, .5 + y / .13)
+  }
+  dome.computeVertexNormals()
+  lens(dome, coating, 'LensGlass', TIP - .031).scale.set(.74, .74, .8)
 
-  // A thin silver ring around the front of the lens.
-  const ring = track(turned([[0.061, 0], [0.063, 0.001], [0.063, 0.006], [0.061, 0.007]], 64))
-  const ringMesh = new THREE.Mesh(ring, silver)
-  ringMesh.name = 'CAMERA_LensRing'
-  ringMesh.position.set(0, AXIS_Y, FRONT + 0.011 + LENS_LENGTH - 0.012)
-  group.add(ringMesh)
-
-  // Small front details: a self-timer lamp and a function button.
-  const lamp = track(new THREE.CircleGeometry(0.006, 16))
-  const lampMesh = new THREE.Mesh(lamp, accent)
-  lampMesh.name = 'CAMERA_Lamp'
-  lampMesh.position.set(-0.115, 0.17, FRONT + 0.0006)
-  group.add(lampMesh)
-
-  group.userData.dispose = () => disposables.forEach((item) => item.dispose())
+  // Batch the small fittings that share a finish. Retain the named reference surfaces.
+  for (const mat of [silver, chrome, black, gunmetal, glass]) {
+    const parts = group.children.filter((part): part is THREE.Mesh =>
+      part instanceof THREE.Mesh && part.material === mat && !/^CAMERA_(BasePlate|TopDeck|Lens)$/.test(part.name))
+    if (parts.length < 2) continue
+    const geometries = parts.map(part => {
+      part.updateMatrix()
+      const geo = part.geometry.applyMatrix4(part.matrix)
+      if (!geo.index) return geo
+      const flat = geo.toNonIndexed()
+      geo.dispose()
+      return flat
+    })
+    const merged = mergeGeometries(geometries)!
+    group.remove(...parts)
+    geometries.forEach(geo => geo.dispose())
+    add(merged, mat, 'CAMERA_Fittings', 0, 0, 0)
+  }
   return group
 }

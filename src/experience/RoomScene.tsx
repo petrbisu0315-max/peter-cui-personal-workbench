@@ -15,9 +15,12 @@ import { useReducedMotion } from '../useReducedMotion'
 import { hotspotFromObjectName, hotspotMeta } from './hotspots'
 import { RoomDecor } from './RoomDecor'
 import { createGlowTexture } from './surfaces'
+import { useStudioReflections } from './studioReflections'
 import { planDeskPapers } from './deskLayout'
 import { LaptopScreen } from './LaptopScreen'
-import { createCameraModel } from './cameraModel'
+import { BODY_DEPTH, BODY_WIDTH, createCameraModel } from './cameraModel'
+import { createNameplate, PLINTH_DEPTH, PLINTH_WIDTH } from './nameplateModel'
+import { contactShadow } from './deskFinishes'
 import { createSportsRack } from './sportsRackModel'
 import { createBasketball } from './basketballModel'
 import { createBookcase } from './bookcaseModel'
@@ -52,7 +55,7 @@ const DESK_LAMP_PATTERN = /PROP_DeskLamp/i
 const LAMP_PATTERN = /PROP_DeskLamp|ACCENT_FloorLamp/i
 const CHAIR_PATTERN = /PROP_OfficeChair_GLB/i
 
-const MODEL_URL = '/models/peter-hero-current-safe.glb'
+const MODEL_URL = '/models/atelier-1c70aba1a3.glb'
 /**
  * The room's framing box as it was measured from the scanned export (wall and floor included;
  * the rotated wardrobe's loose box set +x). The scale and offset that fit the room to the view
@@ -85,8 +88,7 @@ const RESUME_PAGE_UPRIGHT = new THREE.Quaternion().setFromRotationMatrix(
 // seated against the desk's own measured footprint rather than trusted coordinates.
 const DESK_NODE_NAME = 'PROP_Desk_GLB'
 const LAPTOP_POSITION: [number, number, number] = [-0.1507, 1.7602, -0.6813]
-const CAMERA_POSITION: [number, number, number] = [-1.8754, 1.7611, -0.3885]
-const DESK_PROPS_PATTERN = /^(PROP_Document|SLOT_(Resume|IDBadge))/i
+const DESK_PROPS_PATTERN = /^(PROP_Document|SLOT_Resume)/i
 // Used only if the desk mesh is missing, which would mean a different room model.
 const DESK_SURFACE_FALLBACK_Y = 1.76
 const DESK_AREA_FALLBACK = { minX: -2.955, maxX: 1.897, minZ: -1.47, maxZ: 0.044 }
@@ -128,7 +130,7 @@ class SceneErrorBoundary extends Component<{ children: ReactNode }, { failed: bo
         <Html center>
           <div className="scene-error">
             <strong>The room could not be loaded.</strong>
-            <span>Use the object index below to browse the portfolio.</span>
+            <span>Use the navigation above to browse the portfolio.</span>
           </div>
         </Html>
       )
@@ -290,23 +292,23 @@ function RoomModel({ lighting, theme, mix, interactive, screenOn, onSelect, onTo
 
   const prepared = useMemo(() => {
     const room = main.scene.clone(true)
+    // Move the entire arm and cable before measuring the shade, so the light follows it.
+    const deskLamp = room.getObjectByName('PROP_DeskLamp_GLB')
+    if (deskLamp) {
+      deskLamp.position.x -= .185
+      deskLamp.position.z -= .48
+    }
     const interactionProps = props.scene.clone(true)
+    interactionProps.getObjectByName('SLOT_IDBadge')?.removeFromParent()
     ;[room, interactionProps].forEach((scene) => {
       scene.traverse((object) => {
         if (!(object instanceof THREE.Mesh)) return
         object.castShadow = true
         object.receiveShadow = true
-        // Wall and floor are dropped; the old landscape canvas bars are replaced by the portrait whiteboard.
-        if (/^(ENV_BackWall|ENV_Floor|PROP_CanvasTop|PROP_CanvasBottom)$/i.test(object.name)) {
-          object.visible = false
-          object.receiveShadow = false
+        if (object.name.startsWith('Interior_') || object.parent?.name.startsWith('Interior_')) {
+          object.castShadow = false
           object.raycast = () => undefined
-          return
-        }
-        if (/^(PROP_PosterOrbit|PROP_PosterTitle|SLOT_InterstellarPoster|SLOT_BlankCanvas)$/i.test(object.name)) object.visible = false
-        if (/^(PROP_Bookshelf|PROP_Book_0[1-5]|PROP_Speaker_GLB|PROP_Bookcase_GLB|SPORT_Wardrobe_GLB|SPORT_Basketball_GLB)$/i.test(object.name)) {
-          object.visible = false
-          object.raycast = () => undefined
+          if (object.material.map) object.material.map.anisotropy = 8
         }
         // Keep the blank paper base, drop the printed mockup that the real page replaces.
         if (RESUME_MOCKUP_PATTERN.test(object.name)) {
@@ -315,6 +317,11 @@ function RoomModel({ lighting, theme, mix, interactive, screenOn, onSelect, onTo
         }
         if (Array.isArray(object.material)) object.material = object.material.map((material) => material.clone())
         else object.material = object.material.clone()
+        if (object === deskLamp && object.material instanceof THREE.MeshStandardMaterial) {
+          object.material.roughnessMap = null
+          object.material.roughness = .32
+          object.material.metalness = .78
+        }
       })
     })
     const desk = interactionProps.getObjectByName(DESK_NODE_NAME) ?? room.getObjectByName(DESK_NODE_NAME)
@@ -325,7 +332,8 @@ function RoomModel({ lighting, theme, mix, interactive, screenOn, onSelect, onTo
     room.add(laptop)
     // Likewise the camera, which keeps its node name for the photos hotspot.
     const camera = createCameraModel()
-    camera.position.set(...CAMERA_POSITION)
+    camera.position.set(-1.951, 0, -.49)
+    camera.rotation.y = -0.115
     room.add(camera)
     // The bookcase and the sports corner are modelled in code too, for sharp spines and jerseys.
     room.add(createBookcase(), createSportsRack(), createBasketball())
@@ -343,8 +351,23 @@ function RoomModel({ lighting, theme, mix, interactive, screenOn, onSelect, onTo
       ? { minX: deskBox.min.x, maxX: deskBox.max.x, minZ: deskBox.min.z, maxZ: deskBox.max.z }
       : DESK_AREA_FALLBACK
 
-    // The research stack and the ID badge share the desktop with the résumé, so gather the
-    // props that float there from one pattern rather than naming each mesh.
+    camera.position.y = surfaceY
+    const lensShade = contactShadow(0.195, 0.094, 'round')
+    lensShade.material.opacity = 0.59
+    lensShade.position.set(0, 0.0012, 0.113)
+    camera.add(lensShade)
+    const nameplate = createNameplate()
+    // The long bottom edge runs parallel to the front edge of the desk.
+    nameplate.position.set(-1.193, surfaceY, -.152)
+    room.add(nameplate)
+    for (const [prop, width, depth] of [[camera, BODY_WIDTH, BODY_DEPTH], [nameplate, PLINTH_WIDTH, PLINTH_DEPTH]] as const) {
+      const shadow = contactShadow(width, depth)
+      shadow.position.copy(prop.position)
+      shadow.position.y += 0.001
+      shadow.rotateZ(prop.rotation.y)
+      room.add(shadow)
+    }
+    // Gather the papers across both source models.
     const deskProps: THREE.Object3D[] = []
     ;[interactionProps, room].forEach((scene) => {
       scene.traverse((object) => {
@@ -354,7 +377,6 @@ function RoomModel({ lighting, theme, mix, interactive, screenOn, onSelect, onTo
 
     const researchStack = deskProps.filter((node) => /^PROP_Document/i.test(node.name))
     const resumeSlot = deskProps.find((node) => node.name === RESUME_SLOT_NAME)
-    const idBadge = deskProps.find((node) => node.name === 'SLOT_IDBadge')
 
     // Both papers are turned to portrait before measuring, because the footprint they have
     // after turning is what has to fit side by side on the desk.
@@ -380,14 +402,6 @@ function RoomModel({ lighting, theme, mix, interactive, screenOn, onSelect, onTo
       })
     } else if (researchPivot) {
       seatProps(researchStack, researchPivot, { surfaceY })
-    }
-
-    // The badge only needs to sit on the surface; its place beside the lamp is deliberate.
-    if (idBadge) {
-      const badgePivot = new THREE.Group()
-      idBadge.parent?.add(badgePivot)
-      badgePivot.attach(idBadge)
-      seatProps([idBadge], badgePivot, { surfaceY })
     }
 
     if (resumeSlot) {
@@ -424,6 +438,7 @@ function RoomModel({ lighting, theme, mix, interactive, screenOn, onSelect, onTo
       : null
     return {
       room,
+      interior: room.children.filter((child) => child.name.startsWith('Interior_')),
       interactionProps,
       scale,
       position,
@@ -433,6 +448,20 @@ function RoomModel({ lighting, theme, mix, interactive, screenOn, onSelect, onTo
       lamp: measureLamp(room, scale, position),
     }
   }, [main.scene, props.scene, resumePaper])
+
+  // Cut away the walls when orbiting behind them. The floor doubles as an outdoor deck.
+  const chairAngle = useRef<number | undefined>(undefined)
+  useFrame(({ camera, gl }) => {
+    const wallZ = prepared.position.z - 3.33 * prepared.scale
+    for (const part of prepared.interior) {
+      part.visible = part.name === 'Interior_Oak'
+        ? camera.position.y > prepared.position.y
+        : theme === 'home' && camera.position.z > wallZ + 0.28
+    }
+    const angle = prepared.chairSwivel?.rotation.y
+    if (chairAngle.current !== angle) gl.shadowMap.needsUpdate = true
+    chairAngle.current = angle
+  })
 
   useEffect(() => {
     onLampMeasured(prepared.lamp)
@@ -524,7 +553,7 @@ function RoomModel({ lighting, theme, mix, interactive, screenOn, onSelect, onTo
         <primitive object={prepared.room} />
         <primitive object={prepared.interactionProps} />
         <AccentLights mix={mix} rightWindow={theme === 'home'} />
-        <RoomDecor />
+        <RoomDecor outdoor={theme !== 'home'} />
       </group>
       {prepared.laptop && createPortal(<LaptopScreen on={screenOn} onClose={onCloseScreen} mix={mix} />, prepared.laptop)}
       {hovered && (
@@ -669,7 +698,8 @@ function LightingSystem({
   const targetHemiGround = useMemo(() => new THREE.Color(), [])
   const targetKeyColor = useMemo(() => new THREE.Color(), [])
   const targetFillColor = useMemo(() => new THREE.Color(), [])
-  const keyPosition = useMemo(() => new THREE.Vector3(theme === 'home' ? 4 : -4, 8, 5), [theme])
+  const keyPosition = useMemo(() => theme === 'home' ? new THREE.Vector3(6, 5.5, 3.7) : new THREE.Vector3(-4, 8, 5), [theme])
+  useStudioReflections(mix)
 
   useEffect(() => {
     scene.fog = fog
@@ -685,6 +715,15 @@ function LightingSystem({
     spot.current.target.position.copy(lamp.target)
     spot.current.target.updateMatrixWorld()
   }, [lamp])
+
+  // Only lights and moving shadow casters need a new depth map when the camera orbits.
+  const renderer = useThree((state) => state.gl)
+  useEffect(() => {
+    const shadows = renderer.shadowMap
+    shadows.autoUpdate = false
+    shadows.needsUpdate = true
+    return () => { shadows.autoUpdate = true }
+  }, [renderer, lamp, theme])
 
   useFrame((_, delta) => {
     const { palette: p, night: n } = BACKGROUND_THEMES[theme]
@@ -702,12 +741,15 @@ function LightingSystem({
     hemi.current.color.lerp(targetHemiSky, lerpRate)
     hemi.current.groundColor.lerp(targetHemiGround, lerpRate)
     hemi.current.intensity = lerp(hemi.current.intensity, lerp(p.hemiIntensity, n.hemiIntensity, t), lerpRate)
-    key.current.position.lerp(keyPosition, lerpRate)
+    if (key.current.position.distanceToSquared(keyPosition) > 1e-7) {
+      key.current.position.lerp(keyPosition, lerpRate)
+      renderer.shadowMap.needsUpdate = true
+    }
     key.current.color.lerp(targetKeyColor, lerpRate)
     key.current.intensity = lerp(key.current.intensity, lerp(p.keyIntensity, n.keyIntensity, t), lerpRate)
     fill.current.color.lerp(targetFillColor, lerpRate)
     fill.current.intensity = lerp(fill.current.intensity, lerp(p.fillIntensity, n.fillIntensity, t), lerpRate)
-    eveningBounce.current.intensity = 0.5 * t
+    eveningBounce.current.intensity = 0.22 * t
 
     const on = lightsOn(t)
     const lampMultiplier = lerp(p.lampMultiplier, n.lampMultiplier, t)
@@ -730,7 +772,7 @@ function LightingSystem({
       <hemisphereLight ref={hemi} args={['#fffaf1', '#7d7f7b', 2.7]} />
       <directionalLight
         ref={key}
-        position={[-4, 8, 5]}
+        position={keyPosition}
         intensity={2.7}
         color="#fff1df"
         castShadow
@@ -739,9 +781,13 @@ function LightingSystem({
         shadow-camera-right={5}
         shadow-camera-top={5}
         shadow-camera-bottom={-5}
-        shadow-bias={-0.0003}
+        shadow-camera-near={0.25}
+        shadow-camera-far={21}
+        shadow-radius={6}
+        shadow-normalBias={0.006}
+        shadow-bias={-0.00014}
       />
-      <directionalLight ref={fill} position={[5, 3, -4]} intensity={1.35} color="#dce8ff" />
+      <directionalLight ref={fill} position={[-4, 3, -4]} intensity={1.35} color="#dce8ff" />
       <directionalLight ref={eveningBounce} position={[4, 2, 6]} intensity={0} color="#eee3d3" />
       {lamp && (
         <>
@@ -793,7 +839,7 @@ export function RoomScene({
         // on retina displays, which is where the scene was struggling most.
         dpr={[1, window.innerWidth < 720 ? 1.25 : 1.5]}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
-        shadows
+        shadows="percentage"
         onPointerMissed={() => undefined}
       >
         <LightingSystem mix={mix} lamp={lamp} theme={theme} />

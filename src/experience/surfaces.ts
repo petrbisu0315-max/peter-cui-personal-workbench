@@ -30,10 +30,10 @@ export function createWindowGobo() {
   const [canvas, g] = createCanvas(size, size)
   g.fillStyle = '#000'
   g.fillRect(0, 0, size, size)
-  g.filter = 'blur(7px)'
+  g.filter = 'blur(5px)'
   g.fillStyle = '#fff'
-  const frame = 108
-  const mullion = 18
+  const frame = 89
+  const mullion = 14
   const paneW = (size - frame * 2 - mullion) / 2
   const paneH = (size - frame * 2 - mullion * 2) / 3
   for (let column = 0; column < 2; column += 1) {
@@ -151,12 +151,12 @@ export function createRugTextures(width: number, depth: number) {
   const [bumpCanvas, b] = createCanvas(w, h)
   const rand = random(53)
   const yarns: [number, number, number, number][] = [
-    [178, 96, 78, 0.4],
-    [190, 116, 98, 0.26],
-    [160, 80, 62, 0.22],
-    [200, 150, 126, 0.08],
-    [112, 78, 68, 0.03],
-    [218, 190, 168, 0.01],
+    [143, 75, 53, 0.4],
+    [165, 90, 65, 0.26],
+    [126, 63, 48, 0.22],
+    [179, 122, 97, 0.08],
+    [90, 56, 49, 0.03],
+    [196, 161, 128, 0.01],
   ]
   const pick = () => {
     let roll = rand()
@@ -199,6 +199,65 @@ export function createRugTextures(width: number, depth: number) {
   }
   g.putImageData(color, 0, 0)
   b.putImageData(bump, 0, 0)
+  // A woven border and a low-contrast field of interlocking diamonds.
+  g.save()
+  g.globalCompositeOperation = 'soft-light'
+  for (const inset of [27, 36, 86, 94, 106]) {
+    g.strokeStyle = inset === 36 || inset === 94 ? '#281f1b' : '#f8dfb1'
+    g.lineWidth = inset === 86 ? 9 : 5
+    g.strokeRect(inset, inset, w - 2 * inset, h - 2 * inset)
+  }
+  const diamond = (x: number, y: number, r: number) => {
+    g.beginPath()
+    g.moveTo(x - r, y)
+    g.lineTo(x, y - r)
+    g.lineTo(x + r, y)
+    g.lineTo(x, y + r)
+    g.closePath()
+    g.stroke()
+  }
+  g.strokeStyle = '#fff2d0'
+  g.lineWidth = 6
+  for (let i = 0; i < 30; i++) {
+    const x = 60 + (w - 120) * i / 29
+    diamond(x, 60, 16)
+    diamond(x, h - 60, 16)
+  }
+  for (let i = 1; i < 20; i++) {
+    const y = 60 + (h - 120) * i / 20
+    diamond(60, y, 16)
+    diamond(w - 60, y, 16)
+  }
+  g.beginPath()
+  g.rect(110, 110, w - 220, h - 220)
+  g.clip()
+  g.globalAlpha = 0.36
+  for (let row = -4; row <= 4; row++) {
+    for (let col = -4; col <= 4; col++) {
+      const x = w / 2 + col * 240 + (row % 2) * 120
+      const y = h / 2 + row * 120
+      diamond(x, y, 110)
+      diamond(x, y, 94)
+      diamond(x, y, 26)
+    }
+  }
+  g.restore()
+  // Contact shadows under the seat, drawer plinth and turned desk legs.
+  function contact(x: number, y: number, rx: number, ry: number, opacity: number) {
+    g.save()
+    g.translate(w * x, h * y)
+    g.scale(w * rx, h * ry)
+    const shade = g.createRadialGradient(0, 0, 0, 0, 0, 1)
+    shade.addColorStop(0, `rgba(28, 13, 9, ${opacity})`)
+    shade.addColorStop(1, 'rgba(28, 13, 9, 0)')
+    g.fillStyle = shade
+    g.fillRect(-1, -1, 2, 2)
+    g.restore()
+  }
+  contact(0.48, 0.22, 0.61, 0.53, 0.54)
+  contact(0.49, 0.67, 0.21, 0.27, 0.55)
+  contact(0.81, 0.17, 0.18, 0.32, 0.82)
+  contact(0.06, 0.32, 0.062, 0.07, 0.82)
   // Stitch line just inside the binding.
   g.strokeStyle = 'rgba(70,34,26,0.45)'
   g.lineWidth = 2
