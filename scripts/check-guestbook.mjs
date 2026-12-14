@@ -22,6 +22,7 @@ let calls=0
 globalThis.fetch=async (url,options)=>{
   if (url.includes('siteverify')) return Response.json({success:options.body.get('response')==='test',hostname:new URL(origin).hostname,action:'guestbook'})
   calls++
+  assert.equal(options.redirect,'manual')
   assert.equal(options.body.get('email'),'test@example.com')
   return new Response(null,{status:503})
 }

@@ -21,7 +21,7 @@ async function notify(db, id, email, message, drawing) {
     data.set('inbox', 'https://' + host + '/inbox.html')
     // Use the multipart endpoint for both notes and file attachments.
     const result = await fetch('https://formsubmit.co/184067090@qq.com', {
-      method: 'POST', body: data, redirect: 'error', signal: AbortSignal.timeout(12000),
+      method: 'POST', body: data, redirect: 'manual', signal: AbortSignal.timeout(20000),
       headers: {Accept: 'text/html', Origin: 'https://' + host, Referer: 'https://' + host + '/'}
     })
     if (!result.ok) state = 'provider_http_' + result.status
