@@ -29,7 +29,8 @@ import { overviewFor } from './overviewCamera'
 import { createLaptopModel, SCREEN_CENTER, SCREEN_HEIGHT, SCREEN_NORMAL, SCREEN_WIDTH } from './laptopModel'
 import resumeDocument from '../data/resume.json'
 import { ROOM_MODEL_URL, ROOM_PROPS_URL } from './roomAssets'
-import { LIKED_SONGS_LABEL, LIKED_SONGS_URL } from './playlistLink'
+import { LIKED_SONGS_LABEL } from './playlistLink'
+import { createChristmasTree } from './christmasTree'
 
 type SceneProps = {
   entered: boolean
@@ -43,6 +44,7 @@ type SceneProps = {
   onCloseScreen: () => void
   onReady: () => void
   onError: () => void
+  onOpenPlaylist: () => void
   software: boolean
 }
 
@@ -274,7 +276,7 @@ function setHovered(root: THREE.Object3D, hovered: boolean) {
   })
 }
 
-function RoomModel({ lighting, theme, mix, interactive, screenOn, onSelect, onToggleLamp, onCloseScreen, onScreenMeasured }: Pick<SceneProps, 'lighting' | 'theme' | 'screenOn' | 'onSelect' | 'onToggleLamp' | 'onCloseScreen'> & {
+function RoomModel({ lighting, theme, mix, interactive, screenOn, onSelect, onToggleLamp, onCloseScreen, onOpenPlaylist, onScreenMeasured }: Pick<SceneProps, 'lighting' | 'theme' | 'screenOn' | 'onSelect' | 'onToggleLamp' | 'onCloseScreen' | 'onOpenPlaylist'> & {
   mix: LightingMix
   interactive: boolean
   onScreenMeasured: (frame: ScreenFrame | null) => void
@@ -286,6 +288,8 @@ function RoomModel({ lighting, theme, mix, interactive, screenOn, onSelect, onTo
 
   const prepared = useMemo(() => {
     const room = main.scene.clone(true)
+    room.getObjectByName('Studio_Ficus')?.removeFromParent()
+    room.add(createChristmasTree())
     // Move the entire arm and cable before measuring the shade, so the light follows it.
     const deskLamp = room.getObjectByName('PROP_DeskLamp_GLB')
     if (deskLamp) {
@@ -542,7 +546,7 @@ function RoomModel({ lighting, theme, mix, interactive, screenOn, onSelect, onTo
       return
     }
     if (target.kind === 'playlist') {
-      window.open(LIKED_SONGS_URL, '_blank', 'noopener,noreferrer')
+      onOpenPlaylist()
       return
     }
     const point = new THREE.Box3().setFromObject(target.root).getCenter(new THREE.Vector3())
@@ -848,6 +852,7 @@ export function RoomScene({
   onCloseScreen,
   onReady,
   onError,
+  onOpenPlaylist,
   software,
 }: SceneProps) {
   const [screen, setScreen] = useState<ScreenFrame | null>(null)
@@ -878,6 +883,7 @@ export function RoomScene({
               onSelect={onSelect}
               onToggleLamp={onToggleLamp}
               onCloseScreen={onCloseScreen}
+              onOpenPlaylist={onOpenPlaylist}
               onScreenMeasured={setScreen}
             />
             <EnvironmentBackground theme={theme} mix={mix} />

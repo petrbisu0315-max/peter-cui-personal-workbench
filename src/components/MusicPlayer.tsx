@@ -23,7 +23,7 @@ function Icon({ name }: { name: IconName }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><path d={paths[name]} /></svg>
 }
 
-export function MusicPlayer({ obscured = false }: { obscured?: boolean }) {
+export function MusicPlayer({ obscured = false, pauseForPreview = false }: { obscured?: boolean; pauseForPreview?: boolean }) {
   const audioRef = useRef<HTMLAudioElement>(null)
   const controller = useRef<MusicController | null>(null)
   const [state, setState] = useState(() => initialMusicState(tracks))
@@ -55,6 +55,13 @@ export function MusicPlayer({ obscured = false }: { obscured?: boolean }) {
   useEffect(() => {
     controller.current?.autoplay()
   }, [])
+
+  useEffect(() => {
+    if (pauseForPreview) {
+      autoStart.current = false
+      controller.current?.pause()
+    }
+  }, [pauseForPreview])
 
   useEffect(() => {
     if (state.status === 'playing') autoStart.current = false

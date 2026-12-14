@@ -471,7 +471,7 @@ export function ContentPanel({ hotspot, onClose }: Props) {
       if (event.key !== 'Tab' || !panel) return
       const focusable = [
         ...panel.querySelectorAll<HTMLElement>(
-          'a[href], button:not([disabled]), input:not([disabled]), canvas[tabindex]'
+          'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]):not([hidden]), textarea:not([disabled]), canvas[tabindex]'
         ),
       ]
       if (!focusable.length) return

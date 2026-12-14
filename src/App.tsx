@@ -10,7 +10,8 @@ import { MusicPlayer } from './components/MusicPlayer'
 import { SharePanel } from './components/SharePanel'
 import { warmRoom } from './warmRoom'
 import { preloadRoomModels } from './experience/roomAssets'
-import { LIKED_SONGS_LABEL, LIKED_SONGS_URL } from './experience/playlistLink'
+import { LIKED_SONGS_LABEL } from './experience/playlistLink'
+import { PlaylistPreview } from './components/PlaylistPreview'
 import type { HotspotId } from './types/content'
 
 const ContentPanel = lazy(() =>
@@ -89,6 +90,7 @@ function detectGraphics() {
 
 export default function App() {
   const [entered, setEntered] = useState(false)
+  const [playlistOpen, setPlaylistOpen] = useState(false)
   const [roomStatus, setRoomStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [{ active, panelHotspot, screenOn }, dispatch] = useReducer(workbenchReducer, initialWorkbenchState)
   const { available: webglAvailable, software } = useMemo(detectGraphics, [])
@@ -128,6 +130,8 @@ export default function App() {
 
   const roomReady = useCallback(() => setRoomStatus('ready'), [])
   const roomFailed = useCallback(() => setRoomStatus('failed'), [])
+  const openPlaylist = useCallback(() => setPlaylistOpen(true), [])
+  const closePlaylist = useCallback(() => setPlaylistOpen(false), [])
   const enterRoom = useCallback(() => {
     if (webglAvailable) preloadRoomModels()
     setEntered(true)
@@ -234,6 +238,7 @@ export default function App() {
                 onCloseScreen={closePanel}
                 onReady={roomReady}
                 onError={roomFailed}
+                onOpenPlaylist={openPlaylist}
                 software={software}
               />
             </Suspense>
@@ -257,12 +262,13 @@ export default function App() {
         </button>
       )}
 
-      {entered && <MusicPlayer obscured={panelHotspot !== null} />}
+      {entered && <MusicPlayer obscured={panelHotspot !== null || playlistOpen} pauseForPreview={playlistOpen} />}
       {entered && !active && !panelHotspot && (
-        <a className="speaker-playlist-link" href={LIKED_SONGS_URL} target="_blank" rel="noopener noreferrer">
+        <button type="button" className="speaker-playlist-link" onClick={openPlaylist}>
           {LIKED_SONGS_LABEL}
-        </a>
+        </button>
       )}
+      {playlistOpen && <PlaylistPreview onClose={closePlaylist} />}
 
       {/* Intro Paper overlay */}
       {!entered && <IntroPaper onEntered={enterRoom} />}

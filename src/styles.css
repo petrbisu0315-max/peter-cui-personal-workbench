@@ -62,8 +62,15 @@ button { color: inherit; }
 .lighting-toggle svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .scene-frame { position: absolute; inset: 0; overflow: hidden; }
 .room-canvas { width: 100% !important; height: 100% !important; }
-.speaker-playlist-link { position: fixed; bottom: 24px; right: 24px; z-index: 9; padding: 8px 12px; border-radius: 5px; background: var(--chrome); color: var(--chrome-ink); font-size: 13px; }
+.speaker-playlist-link { position: fixed; bottom: 24px; right: 24px; z-index: 9; padding: 8px 12px; border: 0; border-radius: 5px; background: var(--chrome); color: var(--chrome-ink); font-size: 13px; }
 .speaker-playlist-link:not(:focus) { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; padding: 0; }
+.playlist-preview { width: min(580px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); padding: clamp(13px, 4vw, 24px); border: 0; border-radius: 10px; background: var(--chrome); color: var(--chrome-ink); box-shadow: 0 18px 65px #0006; }
+.playlist-preview::backdrop { background: #17120eb0; }
+.playlist-preview header { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
+.playlist-preview h2 { margin: 0; font: 400 32px/1.1 "Libre Caslon Display", "Songti SC", serif; }
+.playlist-preview button { width: 44px; height: 44px; border: 0; border-radius: 4px; background: transparent; font-size: 26px; cursor: pointer; }
+.playlist-preview iframe { display: block; width: 100%; height: min(365px, 60dvh); margin: 14px 0; border: 0; background: #fff; }
+.playlist-preview a { color: inherit; font-size: 12px; }
 
 .environment-picker { position: relative; }
 .environment-trigger { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 6px 11px 6px 7px; border: 1px solid color-mix(in srgb, var(--chrome-ink) 18%, transparent); border-radius: 6px; background: var(--chrome); color: var(--chrome-ink); cursor: pointer; font: 500 12px Manrope, sans-serif; }
@@ -249,6 +256,15 @@ button { color: inherit; }
 .research-meta { margin: 0 0 10px; color: #df7958 !important; font: 500 11px/1.6 "DM Mono", monospace !important; letter-spacing: .04em; }
 
 .whiteboard-tool canvas { display: block; width: 100%; height: auto; background: #f5f2eb; border: 1px solid rgba(255,255,255,.18); touch-action: none; cursor: crosshair; border-radius: 4px; }
+.board-mail { display: grid; gap: 10px; margin-top: 18px; }
+.board-mail label { display: grid; gap: 5px; font-size: 13px; }
+.board-mail input:not([hidden]):not([type="hidden"]), .board-mail textarea { box-sizing: border-box; width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: inherit; font: inherit; }
+.board-mail textarea { resize: vertical; }
+.board-mail button { justify-self: start; min-height: 40px; padding: 7px 13px; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
+.board-mail button[type="submit"] { background: #eee7d9; color: #262019; }
+.board-mail button:disabled { opacity: .45; cursor: default; }
+.board-mail small { color: #ded5c6; line-height: 1.4; }
+.board-mail small:empty { display: none; }
 .whiteboard-controls, .message-stamp { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 14px; }
 .color-list { display: flex; gap: 8px; }
 .color-list button { width: 28px; height: 28px; padding: 0; border: 2px solid transparent; border-radius: 50%; cursor: pointer; }
