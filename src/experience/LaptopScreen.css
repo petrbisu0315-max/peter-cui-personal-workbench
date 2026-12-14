@@ -48,6 +48,7 @@
 .ls-card:hover, .ls-card:focus-visible { transform: translateY(-6px); border-color: rgba(224,122,95,.7); background: rgba(34,32,31,.95); }
 .ls-thumb { display: block; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 8px; background: #0b0b0c; }
 .ls-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ls-thumb img[src$="/xcpigai.webp"], .ls-detail-shot img[src$="/xcpigai.webp"] { transform: scale(1.12); transform-origin: center bottom; }
 .ls-card-meta { margin-top: 4px; font: 500 13px/1 "DM Mono", monospace; color: rgba(244,240,232,.45); }
 .ls-card strong { font-size: 19px; line-height: 1.25; color: #f4f0e8; }
 .ls-card-line { font-size: 15px; line-height: 1.45; color: rgba(244,240,232,.66); }

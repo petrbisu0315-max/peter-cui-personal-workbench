@@ -69,10 +69,11 @@ function line(ctx: CanvasRenderingContext2D, text: string, x: number, top: numbe
 }
 
 function cover(ctx: CanvasRenderingContext2D, image: HTMLImageElement, x: number, y: number, w: number, h: number) {
-  const scale = Math.max(w / image.naturalWidth, h / image.naturalHeight)
+  const top = image.src?.endsWith('/xcpigai.webp') ? image.naturalHeight * .1 : 0
+  const scale = Math.max(w / image.naturalWidth, h / (image.naturalHeight - top))
   const sw = w / scale
   const sh = h / scale
-  ctx.drawImage(image, (image.naturalWidth - sw) / 2, (image.naturalHeight - sh) / 2, sw, sh, x, y, w, h)
+  ctx.drawImage(image, (image.naturalWidth - sw) / 2, (image.naturalHeight + top - sh) / 2, sw, sh, x, y, w, h)
 }
 
 /** The projects home screen, laid out to the pixel like the DOM `Desktop` it stands in for. */

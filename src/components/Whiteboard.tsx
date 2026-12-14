@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
+import { GuestCheck } from './GuestCheck'
 import type { FormEvent } from 'react'
 
 const STORAGE_KEY = 'peter-workbench:whiteboard:v1'
 const COLORS = ['#161616', '#bd6545', '#244c6a', '#6e7653', '#f0ede7']
 const HANDWRITING = 'Caveat, "Bradley Hand", "Segoe Print", cursive'
-const BOARD_MAIL_URL = 'https://formsubmit.co/184067090@qq.com'
+
 
 export function Whiteboard() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const attachmentRef = useRef<HTMLInputElement>(null)
+  const [token,setToken] = useState('')
+  const [sending,setSending] = useState(false)
+  const [receipt,setReceipt] = useState('')
+  const [attempt,setAttempt] = useState(0)
+  const previous = useRef({content:'',id:''})
   const drawing = useRef(false)
   const history = useRef<{ image: string; hasDrawing: boolean }[]>([])
   const [color, setColor] = useState(COLORS[0])
@@ -118,42 +123,57 @@ export function Whiteboard() {
     save()
   }
 
-  const send = (event: FormEvent<HTMLFormElement>) => {
-    const attachment = attachmentRef.current
-    if (!attachment || (!message.trim() && !hasDrawing)) {
-      event.preventDefault()
-      setSubmissionStatus('Write a message or add a drawing first.')
-      return
+  const send = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (sending || !token || (!message.trim() && !hasDrawing)) return
+    const email = String(new FormData(event.currentTarget).get('email') || '').trim()
+    setSending(true)
+    setSubmissionStatus('正在保存留言…')
+    try {
+      const drawing = hasDrawing ? canvasRef.current?.toDataURL('image/png').split(',')[1] : null
+      if (hasDrawing && !drawing) throw Error()
+      const content = JSON.stringify({message,email,drawing})
+      if (content !== previous.current.content) previous.current = {content,id:crypto.randomUUID()}
+      const id = previous.current.id
+      const res = await fetch('/api/guestbook', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({message,email,drawing,token,id}), signal:AbortSignal.timeout(25000),
+      })
+      const result = await res.json()
+      if (res.ok && result.id === id) {
+        setReceipt(id.slice(0,8))
+        try { localStorage.removeItem(STORAGE_KEY) } catch { /* Storage may be blocked. */ }
+      } else if (res.status === 429) setSubmissionStatus('留言过于频繁，请十分钟后再试。')
+      else if (res.status === 403) setSubmissionStatus('请重新完成验证后发送，草稿还在。')
+      else if (res.status === 413) setSubmissionStatus('画作太大，请简化后重试。')
+      else if (res.status === 400) setSubmissionStatus('请检查邮箱和留言内容后重试。')
+      else throw Error()
+    } catch {
+      setSubmissionStatus('暂时无法确认保存。请保留此页面，稍后重试。')
+    } finally {
+      setToken('')
+      setAttempt(n => n+1)
+      setSending(false)
     }
-    attachment.value = ''
-    if (hasDrawing) {
-      try {
-        const encoded = canvasRef.current?.toDataURL('image/png').split(',')[1]
-        if (!encoded) throw new Error('Empty drawing')
-        const bytes = Uint8Array.from(atob(encoded), (character) => character.charCodeAt(0))
-        const files = new DataTransfer()
-        files.items.add(new File([bytes], 'workbench-drawing.png', { type: 'image/png' }))
-        attachment.files = files.files
-      } catch {
-        event.preventDefault()
-        setSubmissionStatus('The drawing could not be attached. Your work is still on the board.')
-        return
-      }
-    }
-    setSubmissionStatus('Finish sending in the FormSubmit tab. Your draft is still here.')
   }
 
+  if (receipt) return <div className="guest-receipt" role="status">
+    <h3>谢谢，留言已保存。</h3>
+    <p>Peter 可以在私人收件箱查看你的留言，并通过邮箱回复你。</p>
+    <small>留言编号 · {receipt}</small>
+  </div>
+
   return (
-    <form className="whiteboard-tool" action={BOARD_MAIL_URL} method="post" encType="multipart/form-data" target="_blank" rel="noopener" onSubmit={send}>
-      <div className="board-mail board-note">
+    <form className="whiteboard-tool" method="post" onSubmit={send}>
+      <div className="board-mail board-note" inert={sending}>
         <label>
-          Message
-          <textarea name="message" value={message} maxLength={1800} rows={4} onChange={(event) => setMessage(event.target.value)} placeholder="Write a note, draw a picture, or send both…" />
+          文字留言
+          <textarea name="message" value={message} maxLength={1800} rows={4} onChange={(event) => setMessage(event.target.value)} placeholder="写几句话，画一幅画，或者一起发送…" />
         </label>
-        <button type="button" onClick={stampMessage} disabled={!message.trim() || message.length > 120}>Move text to drawing</button>
+        <button type="button" onClick={stampMessage} disabled={!message.trim() || message.length > 120}>将文字移到画布</button>
       </div>
-      <div className="board-sketch">
-        <div className="board-caption">Drawing</div>
+      <div className="board-sketch" inert={sending}>
+        <div className="board-caption">手绘留言</div>
         <div className="whiteboard-controls">
           <div className="color-list" aria-label="Pen colour">
             {COLORS.map((item) => (
@@ -168,8 +188,8 @@ export function Whiteboard() {
             ))}
           </div>
           <div className="board-actions">
-            <button type="button" onClick={undo} disabled={!canUndo}>Undo</button>
-            <button type="button" onClick={clear}>Clear</button>
+            <button type="button" onClick={undo} disabled={!canUndo}>撤销</button>
+            <button type="button" onClick={clear}>清空</button>
           </div>
         </div>
         <canvas
@@ -207,14 +227,13 @@ export function Whiteboard() {
         />
       </div>
       <div className="board-mail board-send">
-        <input type="hidden" name="_subject" value="New message from the Peter Cui workbench" />
-        <input ref={attachmentRef} type="file" name="attachment" accept="image/png" hidden />
         <label>
-          Your email for a reply
-          <input name="email" type="email" autoComplete="email" maxLength={254} required placeholder="you@example.com" />
+          回信邮箱
+          <input name="email" type="email" autoComplete="email" maxLength={254} required readOnly={sending} placeholder="you@example.com" />
         </label>
-        <button type="submit" disabled={!message.trim() && !hasDrawing}>Send to Peter ↗</button>
-        <small>FormSubmit delivers your message, reply address, and any drawing by email.</small>
+        <small>仅 Peter 可查看。留言、画作和邮箱将保存在 Cloudflare，并通过 FormSubmit 发送邮件通知。</small>
+        <GuestCheck key={attempt} onToken={setToken} />
+        <button type="submit" disabled={sending || !token || (!message.trim() && !hasDrawing)}>{sending ? '保存中…' : token ? '发送给 Peter' : '等待安全验证…'}</button>
         <small role="status">{submissionStatus}</small>
       </div>
     </form>

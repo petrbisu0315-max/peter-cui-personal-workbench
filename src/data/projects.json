@@ -1,7 +1,7 @@
 [
   {
     "id": "xcpigai-grading-assistant",
-    "title": "新传批改神器 · AI Grading Assistant",
+    "title": "AI Grading Assistant",
     "tagline": "AI grading for journalism grad-school exam essays",
     "description": "An independent product that grades journalism postgraduate entrance-exam essays. It decomposes 9 question types into 8 assessment dimensions, compares real grading runs against human scores to locate systematic bias, and iterates the prompt output from there — built, launched and marketed solo, now at 500+ users with early revenue.",
     "tags": ["Prompt Engineering", "AI Evaluation", "Independent Product"],

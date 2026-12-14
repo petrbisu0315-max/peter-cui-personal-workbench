@@ -39,7 +39,9 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Validate and build
-        run: pnpm check
+        run: |
+          pnpm check
+          node scripts/check-guestbook.mjs
 
       - name: Deploy to existing Pages project
         env:

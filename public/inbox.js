@@ -1,0 +1,53 @@
+(() => {
+  let key = ''
+  const form = document.querySelector('form')
+  const status = document.querySelector('#status')
+  const list = document.querySelector('main')
+  const more = document.querySelector('main + button')
+  let before = ''
+  async function load() {
+    more.hidden = true
+    try {
+      if (!key) throw Error()
+      const res = await fetch('/api/guestbook?inbox&before=' + before, {headers:{Authorization:'Bearer '+key},cache:'no-store'})
+      if (!res.ok) throw Error()
+      const {notes} = await res.json()
+      form.hidden = true
+      form.reset()
+      for (const note of notes) {
+        const row = document.createElement('article')
+        const meta = document.createElement('small')
+        const time = new Date(note.created*1000).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})
+        const label = {pending:'通知待确认',accepted:'邮件服务已接受',failed:'通知未确认，请在此查看'}
+        meta.textContent = [time, note.id.slice(0,8), label[note.notification]].join(' · ')
+        const text = document.createElement('p')
+        text.textContent = note.message
+        row.append(meta,text)
+        if (note.drawing) {
+          const image = new Image()
+          image.src = 'data:image/png;base64,'+note.drawing
+          image.alt = '访客的画作'
+          row.append(image)
+        }
+        const reply = document.createElement('a')
+        reply.href = 'mailto:'+encodeURIComponent(note.email).replace('%40','@')+'?subject='+encodeURIComponent('回复你的工作台留言')
+        reply.textContent = '回复 '+note.email+' ↗'
+        row.append(reply)
+        list.append(row)
+        before = note.seq
+      }
+      status.textContent = list.children.length ? '已显示 '+list.children.length+' 条留言 · 北京时间' : '还没有留言'
+      more.hidden = notes.length < 5
+    } catch {
+      status.textContent = '无法读取留言，请检查访问码和网络。'
+      more.hidden = !form.hidden
+    } finally { form.querySelector('button').disabled = false }
+  }
+  more.onclick = load
+  form.onsubmit = event => {
+    event.preventDefault()
+    form.querySelector('button').disabled = true
+    key = form.querySelector('input').value.trim()
+    load()
+  }
+})()

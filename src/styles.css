@@ -271,6 +271,12 @@ button { color: inherit; }
 .board-mail button:disabled { opacity: .45; cursor: default; }
 .board-mail small { color: #ded5c6; line-height: 1.4; }
 .board-mail small:empty { display: none; }
+.guest-check { min-height: 65px; min-width: 0; }
+.board-mail small a { color: inherit; }
+.guest-receipt { padding: clamp(28px,7vw,90px) 0; text-align: center; }
+.guest-receipt small { color: #cbbfae; }
+.board-send small { font-size: 12px; }
+.board-note button { font-size: 13px; }
 .whiteboard-controls { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
 .color-list { display: flex; gap: 8px; }
 .color-list button { width: 28px; height: 28px; padding: 0; border: 2px solid transparent; border-radius: 50%; cursor: pointer; }
