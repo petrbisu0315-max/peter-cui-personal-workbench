@@ -144,66 +144,71 @@ export function Whiteboard() {
   }
 
   return (
-    <div className="whiteboard-tool">
-      <div className="whiteboard-controls">
-        <div className="color-list" aria-label="Pen colour">
-          {COLORS.map((item) => (
-            <button
-              key={item}
-              type="button"
-              aria-label={`Use colour ${item}`}
-              className={color === item ? 'is-active' : ''}
-              style={{ background: item }}
-              onClick={() => setColor(item)}
-            />
-          ))}
-        </div>
-        <div className="board-actions">
-          <button type="button" onClick={undo} disabled={!canUndo}>Undo</button>
-          <button type="button" onClick={clear}>Clear</button>
-        </div>
-      </div>
-      <canvas
-        ref={canvasRef}
-        width={900}
-        height={540}
-        aria-label="Drawing canvas"
-        onPointerDown={(event) => {
-          const context = getContext()
-          if (!context || event.button !== 0 || !event.isPrimary) return
-          remember()
-          drawing.current = true
-          event.currentTarget.setPointerCapture(event.pointerId)
-          const p = point(event)
-          context.beginPath()
-          context.moveTo(p.x, p.y)
-          context.lineTo(p.x + .01, p.y)
-          context.strokeStyle = color
-          context.lineWidth = 5
-          context.stroke()
-          setHasDrawing(true)
-        }}
-        onPointerMove={(event) => {
-          if (!drawing.current) return
-          const context = getContext()
-          if (!context) return
-          const p = point(event)
-          context.strokeStyle = color
-          context.lineWidth = 5
-          context.lineTo(p.x, p.y)
-          context.stroke()
-        }}
-        onPointerUp={() => { drawing.current = false; save() }}
-        onPointerCancel={() => { drawing.current = false }}
-      />
-      <form className="board-mail" action={BOARD_MAIL_URL} method="post" encType="multipart/form-data" target="_blank" rel="noopener" onSubmit={send}>
-        <input type="hidden" name="_subject" value="New message from the Peter Cui workbench" />
-        <input ref={attachmentRef} type="file" name="attachment" accept="image/png" hidden />
+    <form className="whiteboard-tool" action={BOARD_MAIL_URL} method="post" encType="multipart/form-data" target="_blank" rel="noopener" onSubmit={send}>
+      <div className="board-mail board-note">
         <label>
           Message
-          <textarea name="message" value={message} maxLength={1800} rows={3} onChange={(event) => setMessage(event.target.value)} placeholder="Write something for Peter…" />
+          <textarea name="message" value={message} maxLength={1800} rows={4} onChange={(event) => setMessage(event.target.value)} placeholder="Write a note, draw a picture, or send both…" />
         </label>
-        <button type="button" onClick={stampMessage} disabled={!message.trim() || message.length > 120}>Write on the board</button>
+        <button type="button" onClick={stampMessage} disabled={!message.trim() || message.length > 120}>Move text to drawing</button>
+      </div>
+      <div className="board-sketch">
+        <div className="board-caption">Drawing</div>
+        <div className="whiteboard-controls">
+          <div className="color-list" aria-label="Pen colour">
+            {COLORS.map((item) => (
+              <button
+                key={item}
+                type="button"
+                aria-label={`Use colour ${item}`}
+                className={color === item ? 'is-active' : ''}
+                style={{ background: item }}
+                onClick={() => setColor(item)}
+              />
+            ))}
+          </div>
+          <div className="board-actions">
+            <button type="button" onClick={undo} disabled={!canUndo}>Undo</button>
+            <button type="button" onClick={clear}>Clear</button>
+          </div>
+        </div>
+        <canvas
+          ref={canvasRef}
+          width={900}
+          height={540}
+          aria-label="Drawing canvas"
+          onPointerDown={(event) => {
+            const context = getContext()
+            if (!context || event.button !== 0 || !event.isPrimary) return
+            remember()
+            drawing.current = true
+            event.currentTarget.setPointerCapture(event.pointerId)
+            const p = point(event)
+            context.beginPath()
+            context.moveTo(p.x, p.y)
+            context.lineTo(p.x + .01, p.y)
+            context.strokeStyle = color
+            context.lineWidth = 5
+            context.stroke()
+            setHasDrawing(true)
+          }}
+          onPointerMove={(event) => {
+            if (!drawing.current) return
+            const context = getContext()
+            if (!context) return
+            const p = point(event)
+            context.strokeStyle = color
+            context.lineWidth = 5
+            context.lineTo(p.x, p.y)
+            context.stroke()
+          }}
+          onPointerUp={() => { drawing.current = false; save() }}
+          onPointerCancel={() => { drawing.current = false }}
+        />
+      </div>
+      <div className="board-mail board-send">
+        <input type="hidden" name="_subject" value="New message from the Peter Cui workbench" />
+        <input ref={attachmentRef} type="file" name="attachment" accept="image/png" hidden />
         <label>
           Your email for a reply
           <input name="email" type="email" autoComplete="email" maxLength={254} required placeholder="you@example.com" />
@@ -211,7 +216,7 @@ export function Whiteboard() {
         <button type="submit" disabled={!message.trim() && !hasDrawing}>Send to Peter ↗</button>
         <small>FormSubmit delivers your message, reply address, and any drawing by email.</small>
         <small role="status">{submissionStatus}</small>
-      </form>
-    </div>
+      </div>
+    </form>
   )
 }

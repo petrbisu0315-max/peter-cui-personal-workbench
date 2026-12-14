@@ -256,26 +256,36 @@ button { color: inherit; }
 .research-meta { margin: 0 0 10px; color: #df7958 !important; font: 500 11px/1.6 "DM Mono", monospace !important; letter-spacing: .04em; }
 
 .whiteboard-tool canvas { display: block; width: 100%; height: auto; background: #f5f2eb; border: 1px solid rgba(255,255,255,.18); touch-action: none; cursor: crosshair; border-radius: 4px; }
-.board-mail { display: grid; gap: 10px; margin-top: 18px; }
-.board-mail label { display: grid; gap: 5px; font-size: 13px; }
-.board-mail input:not([hidden]):not([type="hidden"]), .board-mail textarea { box-sizing: border-box; width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: inherit; font: inherit; }
-.board-mail textarea { resize: vertical; }
+.whiteboard-tool { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr); grid-template-areas: "sketch note" "sketch send"; grid-template-rows: auto 1fr; gap: 20px 30px; }
+.board-sketch { grid-area: sketch; min-width: 0; }
+.board-caption { margin-bottom: 10px; }
+.board-note { grid-area: note; }
+.board-send { grid-area: send; }
+.board-mail { display: grid; align-content: start; gap: 10px; min-width: 0; }
+.board-mail label, .board-caption { display: grid; gap: 10px; font-size: 16px; font-weight: 500; }
+.board-mail input:not([hidden]):not([type="hidden"]), .board-mail textarea { box-sizing: border-box; width: 100%; padding: 9px 10px; border: 1px solid var(--line); border-radius: 4px; background: rgba(255,255,255,.05); color: inherit; font: inherit; font-weight: 400; line-height: 1.45; }
+.board-mail textarea { resize: vertical; min-height: 90px; }
+.board-mail textarea::placeholder, .board-mail input::placeholder { color: #b8b4ad; }
 .board-mail button { justify-self: start; min-height: 40px; padding: 7px 13px; border: 1px solid var(--line); border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
-.board-mail button[type="submit"] { background: #eee7d9; color: #262019; }
+.board-mail button[type="submit"] { width: 100%; min-height: 44px; background: #eee7d9; color: #262019; }
 .board-mail button:disabled { opacity: .45; cursor: default; }
 .board-mail small { color: #ded5c6; line-height: 1.4; }
 .board-mail small:empty { display: none; }
-.whiteboard-controls, .message-stamp { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 14px; }
+.whiteboard-controls { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
 .color-list { display: flex; gap: 8px; }
 .color-list button { width: 28px; height: 28px; padding: 0; border: 2px solid transparent; border-radius: 50%; cursor: pointer; }
 .color-list button.is-active { border-color: var(--paper); box-shadow: 0 0 0 2px #171717 inset; }
 .board-actions { display: flex; gap: 8px; }
-.board-actions button, .message-stamp button { min-height: 38px; padding: 8px 13px; border: 1px solid var(--line); border-radius: 4px; background: transparent; font: 500 11px "DM Mono", "PingFang SC", monospace; letter-spacing: .04em; cursor: pointer; color: var(--panel-text); }
-.board-actions button:disabled, .message-stamp button:disabled { opacity: .35; cursor: not-allowed; }
-.message-stamp { margin: 14px 0 0; }
-.message-stamp input { flex: 1; min-width: 0; min-height: 42px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 4px; outline: none; background: rgba(255,255,255,.04); color: var(--panel-text); }
-.message-stamp input:focus { border-color: rgba(255,255,255,.45); }
-.whiteboard-tool > p { margin: 10px 0 0; color: rgba(244,240,232,.42); font: 10px "DM Mono", "PingFang SC", monospace; }
+.board-actions button { min-height: 38px; padding: 8px 13px; border: 1px solid var(--line); border-radius: 4px; background: transparent; font: 500 11px "DM Mono", "PingFang SC", monospace; letter-spacing: .04em; cursor: pointer; color: var(--panel-text); }
+.board-actions button:disabled { opacity: .35; cursor: not-allowed; }
+@media (max-width: 760px) {
+  .whiteboard-tool { grid-template-columns: minmax(0, 1fr); grid-template-areas: "note" "sketch" "send"; grid-template-rows: auto; gap: 16px; }
+  .board-note textarea { height: 96px; }
+  .board-actions button { padding-inline: 8px; }
+  .color-list { gap: 5px; }
+  .board-caption { margin-bottom: 6px; }
+  .whiteboard-tool canvas { max-width: 440px; margin-inline: auto; }
+}
 
 /* Responsive adjustments */
 @media (max-width: 900px) {
