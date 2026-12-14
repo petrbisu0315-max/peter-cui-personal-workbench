@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useReducer, useState } from 'react'
 import type { Vector3 } from 'three'
 import { IntroPaper } from './components/IntroPaper'
 import { initialWorkbenchState, workbenchReducer } from './interactionState'
@@ -93,7 +93,14 @@ export default function App() {
   const [playlistOpen, setPlaylistOpen] = useState(false)
   const [roomStatus, setRoomStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [{ active, panelHotspot, screenOn }, dispatch] = useReducer(workbenchReducer, initialWorkbenchState)
-  const { available: webglAvailable, software } = useMemo(detectGraphics, [])
+  const [graphics,setGraphics] = useState<ReturnType<typeof detectGraphics> | null>(null)
+  const webglAvailable = graphics?.available
+  const software = graphics?.software ?? false
+  useEffect(() => {
+    // Let the intro paint before creating a WebGL context.
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => setGraphics(detectGraphics())) })
+    return () => cancelAnimationFrame(frame)
+  }, [])
   const [lighting, setLighting] = useState<LightingMode>(readLighting)
   const [theme, setTheme] = useState<BackgroundThemeId>(readTheme)
 
@@ -133,7 +140,7 @@ export default function App() {
   const openPlaylist = useCallback(() => setPlaylistOpen(true), [])
   const closePlaylist = useCallback(() => setPlaylistOpen(false), [])
   const enterRoom = useCallback(() => {
-    if (webglAvailable) preloadRoomModels()
+    if (webglAvailable !== false) preloadRoomModels()
     setEntered(true)
   }, [webglAvailable])
 
@@ -214,7 +221,7 @@ export default function App() {
 
         {/* 3D Room Scene Frame */}
         <div className="scene-frame">
-          {webglAvailable && roomStatus !== 'ready' && (
+          {webglAvailable !== false && roomStatus !== 'ready' && (
             <div className="room-entry-preview" data-entered={entered} data-night={lighting === 'night'}>
               <img src={`/images/environments/entry-${theme}.webp`} alt="" fetchPriority="low" />
               {entered && (
@@ -240,9 +247,10 @@ export default function App() {
                 onError={roomFailed}
                 onOpenPlaylist={openPlaylist}
                 software={software}
+                obscured={Boolean(panelHotspot) || playlistOpen}
               />
             </Suspense>
-          ) : entered ? (
+          ) : entered && graphics ? (
             <div className="scene-fallback">
               <p>3D mode is unavailable in this browser.</p>
               <span>Explore using the navigation tabs above.</span>

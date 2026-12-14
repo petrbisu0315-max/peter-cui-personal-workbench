@@ -45,6 +45,7 @@ type SceneProps = {
   onReady: () => void
   onError: () => void
   onOpenPlaylist: () => void
+  obscured: boolean
   software: boolean
 }
 
@@ -113,17 +114,24 @@ const focusSettings: Record<HotspotId, { distance: number; yOffset: number }> = 
 }
 
 function ReportFirstFrame({ onReady }: { onReady: () => void }) {
-  const reported = useRef(false)
-  useFrame(() => {
-    if (reported.current) return
-    reported.current = true
-    // R3F draws synchronously after useFrame. Let that draw finish without waiting for
-    // the next animation callback, which would put another WebGL draw ahead of the reveal.
+  const phase = useRef<'cold' | 'compiling' | 'ready' | 'drawn'>('cold')
+  useFrame(({ gl, scene, camera, invalidate }) => {
+    if (phase.current === 'cold') {
+      phase.current = 'compiling'
+      const resume = () => { phase.current = 'ready'; invalidate() }
+      // Queue every material before reading any shader results, keeping input responsive.
+      void gl.compileAsync(scene, camera).then(resume, resume)
+      return
+    }
+    if (phase.current === 'compiling') return
+    gl.render(scene, camera)
+    if (phase.current === 'drawn') return
+    phase.current = 'drawn'
     queueMicrotask(() => {
       performance.mark('room-first-frame')
       onReady()
     })
-  })
+  }, 1)
   return null
 }
 
@@ -854,6 +862,7 @@ export function RoomScene({
   onError,
   onOpenPlaylist,
   software,
+  obscured,
 }: SceneProps) {
   const [screen, setScreen] = useState<ScreenFrame | null>(null)
   const mix = useLightingMix(lighting)
@@ -862,6 +871,7 @@ export function RoomScene({
     <SceneErrorBoundary onError={onError}>
       <Canvas
         className="room-canvas"
+        frameloop={obscured ? 'demand' : 'always'}
         // A near plane of 0.01 left the depth buffer too coarse at the default distance for the
         // thin overlays (display on glass, whiteboard face on its backing), which then shimmered.
         camera={{ fov: 38, near: 0.1, far: 100, position: overview.position.toArray() }}
