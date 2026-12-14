@@ -234,7 +234,8 @@ export function Whiteboard() {
         </label>
         <small>内容仅供 Peter 查看。留言、画作和邮箱将存入 Cloudflare，并经 FormSubmit 发送邮件通知。</small>
         <GuestCheck key={attempt} onToken={setToken} />
-        <button type="submit" disabled={sending || !token || (!message.trim() && !hasDrawing)}>{sending ? '保存中…' : token ? '发送给 Peter' : '等待安全验证…'}</button>
+        <button type="submit" disabled={sending || !token || (!message.trim() && !hasDrawing)}>{sending ? '保存中…' : '发送给 Peter'}</button>
+        {!token && !sending && <small>请完成上方安全验证，再点击发送。</small>}
         <small role="status">{submissionStatus}</small>
       </div>
     </form>

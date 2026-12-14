@@ -18,9 +18,11 @@ async function notify(db, id, email, message, drawing) {
     data.set('_subject', 'New message from the Peter Cui workbench')
     data.set('_captcha', 'false')
     if (drawing) data.set('attachment', new Blob([Uint8Array.from(atob(drawing), c => c.charCodeAt(0))], {type:'image/png'}), 'drawing.png')
-    const result = await fetch('https://formsubmit.co/ajax/184067090@qq.com', {
+    data.set('inbox', 'https://' + host + '/inbox.html')
+    // Use the multipart endpoint for both notes and file attachments.
+    const result = await fetch('https://formsubmit.co/184067090@qq.com', {
       method: 'POST', body: data, redirect: 'error', signal: AbortSignal.timeout(12000),
-      headers: {Accept: 'application/json', Origin: 'https://' + host, Referer: 'https://' + host + '/'}
+      headers: {Accept: 'text/html', Origin: 'https://' + host, Referer: 'https://' + host + '/'}
     })
     if (result.ok) {
       const text = await result.text()

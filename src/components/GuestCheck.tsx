@@ -37,6 +37,9 @@ export function GuestCheck({onToken}: {onToken: (token: string) => void}) {
     const timer = window.setTimeout(fail, 20000)
     loadWidget().then(sitekey => {
       if (!active || !slot.current) return
+      if (!window.turnstile) throw Error('Turnstile script did not load')
+      // The initial timeout covers loading the widget. Visitors may take longer to solve it.
+      window.clearTimeout(timer)
       id = window.turnstile?.render(slot.current, {
         sitekey, action:'guestbook', theme:'dark', size:'flexible', language:'auto',
         callback: (token:string) => {
@@ -56,6 +59,6 @@ export function GuestCheck({onToken}: {onToken: (token: string) => void}) {
   }, [attempt,onToken])
   return <>
     <div ref={slot} className="guest-check" />
-    {failed && <small role="alert">验证未完成，草稿还在。 <button type="button" onClick={() => { setFailed(false); setAttempt(n => n+1) }}>重新验证</button> 或 <a href="mailto:184067090@qq.com">直接发邮件</a></small>}
+    {failed && <small role="alert">安全验证暂未通过，草稿还在。 <button type="button" onClick={() => { setFailed(false); setAttempt(n => n+1) }}>重新验证</button> 或 <a href="mailto:184067090@qq.com">直接发邮件</a></small>}
   </>
 }
