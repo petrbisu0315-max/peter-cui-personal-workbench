@@ -109,17 +109,13 @@ const focusSettings: Record<HotspotId, { distance: number; yOffset: number }> = 
 }
 
 function ReportFirstFrame({ onReady }: { onReady: () => void }) {
-  const frame = useRef<number | null>(null)
-  useEffect(() => () => {
-    if (frame.current !== null) {
-      cancelAnimationFrame(frame.current)
-      frame.current = null
-    }
-  }, [])
+  const reported = useRef(false)
   useFrame(() => {
-    if (frame.current !== null) return
-    // R3F renders after useFrame callbacks. Reveal its canvas on the following frame.
-    frame.current = requestAnimationFrame(() => {
+    if (reported.current) return
+    reported.current = true
+    // R3F draws synchronously after useFrame. Let that draw finish without waiting for
+    // the next animation callback, which would put another WebGL draw ahead of the reveal.
+    queueMicrotask(() => {
       performance.mark('room-first-frame')
       onReady()
     })
