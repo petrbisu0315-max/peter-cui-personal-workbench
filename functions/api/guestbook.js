@@ -15,7 +15,7 @@ async function notify(db, id, email, message, drawing) {
     data.set('email', email)
     data.set('message', message || 'A drawing is saved in your guestbook.')
     data.set('receipt', id)
-    data.set('_subject', 'New message from the Peter Cui workbench')
+    data.set('_subject', 'Peter Cui 工作台留言 · ' + id.slice(0,8))
     data.set('_captcha', 'false')
     if (drawing) data.set('attachment', new Blob([Uint8Array.from(atob(drawing), c => c.charCodeAt(0))], {type:'image/png'}), 'drawing.png')
     data.set('inbox', 'https://' + host + '/inbox.html')
@@ -24,14 +24,20 @@ async function notify(db, id, email, message, drawing) {
       method: 'POST', body: data, redirect: 'error', signal: AbortSignal.timeout(12000),
       headers: {Accept: 'text/html', Origin: 'https://' + host, Referer: 'https://' + host + '/'}
     })
-    if (result.ok) {
+    if (!result.ok) state = 'provider_http_' + result.status
+    else {
       const text = await result.text()
       if (result.headers.get('content-type')?.includes('json')) {
         if (String(JSON.parse(text).success) === 'true') state = 'accepted'
+        else state = 'provider_rejected'
       } else if (/the form was submitted successfully/i.test(text)) state = 'accepted'
+      else state = 'provider_unexpected'
     }
-  } catch { /* The note remains available even during a mail outage. */ }
+  } catch (error) {
+    state = error?.name === 'TimeoutError' ? 'provider_timeout' : 'provider_connection'
+  }
   await db.prepare('UPDATE notes SET notification=? WHERE id=?').bind(state, id).run()
+  return state
 }
 
 function validDrawing(data) {
@@ -46,11 +52,14 @@ function validDrawing(data) {
 export async function onRequest({request, env, waitUntil}) {
   const db = env.GUESTBOOK
   const url = new URL(request.url)
+  const authorized = async () => {
+    const auth = request.headers.get('Authorization') || ''
+    return Boolean(env.INBOX_HASH && /^Bearer [\w-]{43}$/.test(auth) && await digest(auth.slice(7)) === env.INBOX_HASH)
+  }
   if (url.hostname !== host || !db) return fail(503,'unavailable')
   if (request.method === 'GET') {
     if (url.searchParams.has('inbox')) {
-      const auth = request.headers.get('Authorization') || ''
-      if (!env.INBOX_HASH || !auth.startsWith('Bearer ') || await digest(auth.slice(7)) !== env.INBOX_HASH) return fail(401, 'unauthorized')
+      if (!await authorized()) return fail(401, 'unauthorized')
       const before = Number(url.searchParams.get('before')) || Number.MAX_SAFE_INTEGER
       const { results } = await db.prepare('SELECT rowid AS seq,id,created,email,message,drawing,notification FROM notes WHERE rowid < ? ORDER BY rowid DESC LIMIT 5').bind(before).all()
       return response({notes:results})
@@ -63,6 +72,14 @@ export async function onRequest({request, env, waitUntil}) {
   const size = Number(request.headers.get('Content-Length'))
   if (!size || size > 1450000) return fail(413,'size')
   const body = await request.json().catch(() => null)
+  if (url.searchParams.has('resend')) {
+    if (!await authorized()) return fail(401,'unauthorized')
+    if (typeof body?.id !== 'string' || !/^[0-9a-f-]{36}$/.test(body.id)) return fail(400,'input')
+    const note = await db.prepare(`UPDATE notes SET notification='retrying'
+      WHERE id=? AND notification NOT IN ('accepted','retrying') RETURNING id,email,message,drawing`).bind(body.id).first()
+    if (!note) return fail(409,'already_sending_or_accepted')
+    return response({ notification: await notify(db,note.id,note.email,note.message,note.drawing) })
+  }
   if (!body || typeof body.email !== 'string' || typeof body.message !== 'string') return fail(400,'input')
   const {id, token, drawing} = body
   const email = body.email.trim()

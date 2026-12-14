@@ -33,6 +33,35 @@
         reply.href = 'mailto:'+encodeURIComponent(note.email).replace('%40','@')+'?subject='+encodeURIComponent('回复你的工作台留言')
         reply.textContent = '回复 '+note.email+' ↗'
         row.append(reply)
+        if (note.notification !== 'accepted') {
+          const retry = document.createElement('button')
+          retry.type = 'button'
+          retry.textContent = '重发邮件通知'
+          retry.style.marginInlineStart = '12px'
+          retry.disabled = note.notification === 'retrying'
+          retry.onclick = async () => {
+            retry.disabled = true
+            retry.textContent = '正在重发…'
+            try {
+              const result = await fetch('/api/guestbook?resend', {
+                method:'POST', headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
+                body: JSON.stringify({id:note.id}),
+              })
+              if (!result.ok) throw Error()
+              const {notification} = await result.json()
+              if (notification === 'accepted') {
+                meta.textContent = [time,note.id.slice(0,8),label.accepted].join(' · ')
+                retry.remove()
+                return
+              }
+              retry.textContent = '邮件服务未确认 · 重试'
+            } catch {
+              retry.textContent = '无法确认，请刷新'
+            }
+            retry.disabled = false
+          }
+          row.append(retry)
+        }
         list.append(row)
         before = note.seq
       }
