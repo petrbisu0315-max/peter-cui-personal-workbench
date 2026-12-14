@@ -9,6 +9,7 @@ import { EnvironmentPicker } from './components/EnvironmentPicker'
 import { MusicPlayer } from './components/MusicPlayer'
 import { SharePanel } from './components/SharePanel'
 import { warmRoom } from './warmRoom'
+import { preloadRoomModels } from './experience/roomAssets'
 import type { HotspotId } from './types/content'
 
 const ContentPanel = lazy(() =>
@@ -22,17 +23,6 @@ function PanelFallback() {
   return (
     <div className="panel-backdrop panel-loading-backdrop" role="status" aria-live="polite">
       <div className="panel-loading">Opening section…</div>
-    </div>
-  )
-}
-
-function RoomFallback() {
-  return (
-    <div className="room-loading" role="status" aria-live="polite">
-      <span>Preparing the 3D room</span>
-      <i>
-        <b />
-      </i>
     </div>
   )
 }
@@ -83,19 +73,24 @@ function LightingToggle({ mode, onToggle }: { mode: LightingMode; onToggle: () =
   )
 }
 
-function hasWebGL() {
+function detectGraphics() {
   try {
     const canvas = document.createElement('canvas')
-    return Boolean(canvas.getContext('webgl2') || canvas.getContext('webgl'))
+    const context = canvas.getContext('webgl2')
+    const debug = context?.getExtension('WEBGL_debug_renderer_info')
+    const renderer = debug ? String(context?.getParameter(debug.UNMASKED_RENDERER_WEBGL)) : ''
+    context?.getExtension('WEBGL_lose_context')?.loseContext()
+    return { available: Boolean(context), software: /swiftshader|llvmpipe|softpipe|software rasterizer/i.test(renderer) }
   } catch {
-    return false
+    return { available: false, software: false }
   }
 }
 
 export default function App() {
   const [entered, setEntered] = useState(false)
+  const [roomStatus, setRoomStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [{ active, panelHotspot, screenOn }, dispatch] = useReducer(workbenchReducer, initialWorkbenchState)
-  const webglAvailable = useMemo(hasWebGL, [])
+  const { available: webglAvailable, software } = useMemo(detectGraphics, [])
   const [lighting, setLighting] = useState<LightingMode>(readLighting)
   const [theme, setTheme] = useState<BackgroundThemeId>(readTheme)
 
@@ -123,9 +118,19 @@ export default function App() {
   // Fetch the room chunk and its models while the intro paper is still on screen, so
   // entering does not start the download. RoomScene preloads the models on import.
   useEffect(() => {
-    if (entered) return
-    return warmRoom(() => import('./experience/RoomScene'))
-  }, [entered])
+    if (entered || !webglAvailable) return
+    return warmRoom(() => {
+      preloadRoomModels()
+      return import('./experience/RoomScene')
+    })
+  }, [entered, webglAvailable])
+
+  const roomReady = useCallback(() => setRoomStatus('ready'), [])
+  const roomFailed = useCallback(() => setRoomStatus('failed'), [])
+  const enterRoom = useCallback(() => {
+    if (webglAvailable) preloadRoomModels()
+    setEntered(true)
+  }, [webglAvailable])
 
   const closePanel = useCallback(() => {
     dispatch({ type: 'close' })
@@ -204,8 +209,18 @@ export default function App() {
 
         {/* 3D Room Scene Frame */}
         <div className="scene-frame">
+          {webglAvailable && roomStatus !== 'ready' && (
+            <div className="room-entry-preview" data-entered={entered} data-night={lighting === 'night'}>
+              <img src={`/images/environments/entry-${theme}.webp`} alt="" fetchPriority="low" />
+              {entered && (
+                <span className="room-entry-status" role="status">
+                  {roomStatus === 'failed' ? '3D is unavailable. Explore using the navigation above.' : 'Loading interactive room…'}
+                </span>
+              )}
+            </div>
+          )}
           {entered && webglAvailable ? (
-            <Suspense fallback={<RoomFallback />}>
+            <Suspense fallback={null}>
               <RoomScene
                 entered={entered}
                 active={active}
@@ -216,6 +231,9 @@ export default function App() {
                 onFocusComplete={openFocusedPanel}
                 screenOn={screenOn}
                 onCloseScreen={closePanel}
+                onReady={roomReady}
+                onError={roomFailed}
+                software={software}
               />
             </Suspense>
           ) : entered ? (
@@ -241,7 +259,7 @@ export default function App() {
       {entered && <MusicPlayer obscured={panelHotspot !== null} />}
 
       {/* Intro Paper overlay */}
-      {!entered && <IntroPaper onEntered={() => setEntered(true)} />}
+      {!entered && <IntroPaper onEntered={enterRoom} />}
 
       {/* Content Modals */}
       {panelHotspot && (

@@ -44,7 +44,7 @@ describe('reference floor lamp', () => {
     expect(a.image.width).toBe(256)
     const data = a.image.data!
     expect(data).not.toBeNull()
-    for (let i = 3; i < data.length; i += 4) expect(data[i]).toBe(255)
+    expect(data.every((value, index) => index % 4 !== 3 || value === 255)).toBe(true)
     expect(new Set(Array.from(data).filter((_, i) => i % 4 === 0)).size).toBeGreaterThan(10)
     a.dispose()
     b.dispose()

@@ -1,7 +1,7 @@
 import { Component, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import type { ErrorInfo, ReactNode } from 'react'
 import { Canvas, createPortal, type ThreeEvent, useFrame, useThree } from '@react-three/fiber'
-import { Html, OrbitControls, useGLTF, useProgress, useTexture } from '@react-three/drei'
+import { Html, OrbitControls, useGLTF } from '@react-three/drei'
 import gsap from 'gsap'
 import * as THREE from 'three'
 import type { ActiveHotspot } from '../interactionState'
@@ -28,6 +28,7 @@ import { mountOnSwivel, spinChair } from './chairSpin'
 import { overviewFor } from './overviewCamera'
 import { createLaptopModel, SCREEN_CENTER, SCREEN_HEIGHT, SCREEN_NORMAL, SCREEN_WIDTH } from './laptopModel'
 import resumeDocument from '../data/resume.json'
+import { ROOM_MODEL_URL, ROOM_PROPS_URL } from './roomAssets'
 
 type SceneProps = {
   entered: boolean
@@ -39,6 +40,9 @@ type SceneProps = {
   onFocusComplete: (id: HotspotId) => void
   screenOn: boolean
   onCloseScreen: () => void
+  onReady: () => void
+  onError: () => void
+  software: boolean
 }
 
 /** The laptop display in scene space, used to frame the camera square-on to it. */
@@ -55,14 +59,12 @@ const DESK_LAMP_PATTERN = /PROP_DeskLamp/i
 const LAMP_PATTERN = /PROP_DeskLamp|ACCENT_FloorLamp/i
 const CHAIR_PATTERN = /PROP_OfficeChair_GLB/i
 
-const MODEL_URL = '/models/atelier-1c70aba1a3.glb'
 /**
  * The room's framing box as it was measured from the scanned export (wall and floor included;
  * the rotated wardrobe's loose box set +x). The scale and offset that fit the room to the view
  * derive from it, so it is fixed rather than re-measured from props that have since changed.
  */
 const ROOM_EXTENT = new THREE.Box3(new THREE.Vector3(-6.838117, -0.16, -4.9), new THREE.Vector3(7.006467, 5.550305, 3.299658))
-const PROPS_URL = '/models/peter-interaction-props.glb'
 
 // The résumé prop in the props GLB is a flat mockup: a paper base plus printed header,
 // rules and an accent bar. Those printed parts are replaced by a page of the real PDF.
@@ -106,34 +108,35 @@ const focusSettings: Record<HotspotId, { distance: number; yOffset: number }> = 
   gallery: { distance: 1.92, yOffset: 0.16 },
 }
 
-function LoadingRoomOverlay() {
-  const { active, progress } = useProgress()
-  if (!active) return null
-  return (
-    <div className="model-loader-overlay" aria-live="polite">
-      <div className="model-loader" role="status">
-        <span>{Math.round(progress).toString().padStart(2, '0')}%</span>
-        <i><b style={{ transform: `scaleX(${progress / 100})` }} /></i>
-        <small>Preparing the workbench</small>
-      </div>
-    </div>
-  )
+function ReportFirstFrame({ onReady }: { onReady: () => void }) {
+  const frame = useRef<number | null>(null)
+  useEffect(() => () => {
+    if (frame.current !== null) {
+      cancelAnimationFrame(frame.current)
+      frame.current = null
+    }
+  }, [])
+  useFrame(() => {
+    if (frame.current !== null) return
+    // R3F renders after useFrame callbacks. Reveal its canvas on the following frame.
+    frame.current = requestAnimationFrame(() => {
+      performance.mark('room-first-frame')
+      onReady()
+    })
+  })
+  return null
 }
 
-class SceneErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+class SceneErrorBoundary extends Component<{ children: ReactNode; onError: () => void }, { failed: boolean }> {
   state = { failed: false }
   static getDerivedStateFromError() { return { failed: true } }
-  componentDidCatch(error: Error, info: ErrorInfo) { console.error('3D scene failed', error, info) }
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('3D scene failed', error, info)
+    this.props.onError()
+  }
   render() {
     if (this.state.failed) {
-      return (
-        <Html center>
-          <div className="scene-error">
-            <strong>The room could not be loaded.</strong>
-            <span>Use the navigation above to browse the portfolio.</span>
-          </div>
-        </Html>
-      )
+      return null
     }
     return this.props.children
   }
@@ -272,23 +275,15 @@ function setHovered(root: THREE.Object3D, hovered: boolean) {
   })
 }
 
-function RoomModel({ lighting, theme, mix, interactive, screenOn, onSelect, onToggleLamp, onCloseScreen, onLampMeasured, onScreenMeasured }: Pick<SceneProps, 'lighting' | 'theme' | 'screenOn' | 'onSelect' | 'onToggleLamp' | 'onCloseScreen'> & {
+function RoomModel({ lighting, theme, mix, interactive, screenOn, onSelect, onToggleLamp, onCloseScreen, onScreenMeasured }: Pick<SceneProps, 'lighting' | 'theme' | 'screenOn' | 'onSelect' | 'onToggleLamp' | 'onCloseScreen'> & {
   mix: LightingMix
   interactive: boolean
-  onLampMeasured: (rig: LampRig | null) => void
   onScreenMeasured: (frame: ScreenFrame | null) => void
 }) {
-  const main = useGLTF(MODEL_URL, '/draco/')
-  const props = useGLTF(PROPS_URL)
-  const resumePaper = useTexture(resumeDocument.paperImage)
+  const main = useGLTF(ROOM_MODEL_URL, '/draco/')
+  const props = useGLTF(ROOM_PROPS_URL, '/draco/')
   const [hovered, setHoveredState] = useState<SceneTarget | null>(null)
   const pressStart = useRef<{ x: number; y: number; key: string } | null>(null)
-
-  useEffect(() => {
-    resumePaper.colorSpace = THREE.SRGBColorSpace
-    resumePaper.anisotropy = 8
-    resumePaper.needsUpdate = true
-  }, [resumePaper])
 
   const prepared = useMemo(() => {
     const room = main.scene.clone(true)
@@ -407,7 +402,7 @@ function RoomModel({ lighting, theme, mix, interactive, screenOn, onSelect, onTo
     if (resumeSlot) {
       const paper = new THREE.Mesh(
         new THREE.PlaneGeometry(RESUME_PAGE_WIDTH, RESUME_PAGE_DEPTH),
-        new THREE.MeshStandardMaterial({ map: resumePaper, roughness: 0.94, metalness: 0 }),
+        new THREE.MeshStandardMaterial({ color: '#f5f1e9', roughness: 0.94, metalness: 0 }),
       )
       paper.name = RESUME_PAGE_NAME
       // The slot is turned to portrait, so the page's upright orientation is expressed in
@@ -447,7 +442,29 @@ function RoomModel({ lighting, theme, mix, interactive, screenOn, onSelect, onTo
       screen,
       lamp: measureLamp(room, scale, position),
     }
-  }, [main.scene, props.scene, resumePaper])
+  }, [main.scene, props.scene])
+
+  useEffect(() => {
+    const page = prepared.interactionProps.getObjectByName(RESUME_PAGE_NAME) ?? prepared.room.getObjectByName(RESUME_PAGE_NAME)
+    if (!(page instanceof THREE.Mesh) || !(page.material instanceof THREE.MeshStandardMaterial)) return
+    const material = page.material
+    let cancelled = false
+    const texture = new THREE.TextureLoader().load(resumeDocument.paperImage, (loaded) => {
+      if (cancelled) return
+      loaded.colorSpace = THREE.SRGBColorSpace
+      loaded.anisotropy = 8
+      material.color.set('#ffffff')
+      material.map = loaded
+      material.needsUpdate = true
+    }, undefined, () => {
+      // The paper remains visible even if its print texture fails to download.
+    })
+    return () => {
+      cancelled = true
+      material.map = null
+      texture.dispose()
+    }
+  }, [prepared])
 
   // Cut away the walls when orbiting behind them. The floor doubles as an outdoor deck.
   const chairAngle = useRef<number | undefined>(undefined)
@@ -462,10 +479,6 @@ function RoomModel({ lighting, theme, mix, interactive, screenOn, onSelect, onTo
     if (chairAngle.current !== angle) gl.shadowMap.needsUpdate = true
     chairAngle.current = angle
   })
-
-  useEffect(() => {
-    onLampMeasured(prepared.lamp)
-  }, [onLampMeasured, prepared.lamp])
 
   useEffect(() => {
     onScreenMeasured(prepared.screen)
@@ -540,6 +553,7 @@ function RoomModel({ lighting, theme, mix, interactive, screenOn, onSelect, onTo
 
   return (
     <>
+      <LightingSystem mix={mix} lamp={prepared.lamp} theme={theme} />
       <group
         scale={prepared.scale}
         position={prepared.position}
@@ -824,27 +838,28 @@ export function RoomScene({
   onFocusComplete,
   screenOn,
   onCloseScreen,
+  onReady,
+  onError,
+  software,
 }: SceneProps) {
-  const [lamp, setLamp] = useState<LampRig | null>(null)
   const [screen, setScreen] = useState<ScreenFrame | null>(null)
   const mix = useLightingMix(lighting)
+  const overview = overviewFor(window.innerWidth / Math.max(1, window.innerHeight))
   return (
-    <>
+    <SceneErrorBoundary onError={onError}>
       <Canvas
         className="room-canvas"
         // A near plane of 0.01 left the depth buffer too coarse at the default distance for the
         // thin overlays (display on glass, whiteboard face on its backing), which then shimmered.
-        camera={{ fov: 38, near: 0.1, far: 100, position: [0.65, 0.52, 8.45] }}
+        camera={{ fov: 38, near: 0.1, far: 100, position: overview.position.toArray() }}
         // Capping the pixel ratio trades a little sharpness for a large fill-rate saving
         // on retina displays, which is where the scene was struggling most.
-        dpr={[1, window.innerWidth < 720 ? 1.25 : 1.5]}
-        gl={{ antialias: true, powerPreference: 'high-performance' }}
-        shadows="percentage"
+        dpr={software ? 0.8 : [1, window.innerWidth >= 1800 ? 1 : 1.25]}
+        gl={{ antialias: !software, powerPreference: 'high-performance' }}
+        shadows={software ? false : 'percentage'}
         onPointerMissed={() => undefined}
       >
-        <LightingSystem mix={mix} lamp={lamp} theme={theme} />
-        <EnvironmentBackground theme={theme} mix={mix} />
-        <SceneErrorBoundary>
+        <SceneErrorBoundary onError={onError}>
           <Suspense fallback={null}>
             <RoomModel
               lighting={lighting}
@@ -855,17 +870,17 @@ export function RoomScene({
               onSelect={onSelect}
               onToggleLamp={onToggleLamp}
               onCloseScreen={onCloseScreen}
-              onLampMeasured={setLamp}
               onScreenMeasured={setScreen}
             />
+            <EnvironmentBackground theme={theme} mix={mix} />
+            <ReportFirstFrame onReady={onReady} />
           </Suspense>
         </SceneErrorBoundary>
         <CameraRig active={active} entered={entered} screen={screen} onFocusComplete={onFocusComplete} />
       </Canvas>
-      <LoadingRoomOverlay />
-    </>
+    </SceneErrorBoundary>
   )
 }
 
-useGLTF.preload(MODEL_URL, '/draco/')
-useGLTF.preload(PROPS_URL)
+useGLTF.preload(ROOM_MODEL_URL, '/draco/')
+useGLTF.preload(ROOM_PROPS_URL, '/draco/')
