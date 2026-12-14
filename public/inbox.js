@@ -18,8 +18,8 @@
         const row = document.createElement('article')
         const meta = document.createElement('small')
         const time = new Date(note.created*1000).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai'})
-        const label = {pending:'通知待确认',accepted:'邮件服务已接受',failed:'通知未确认，请在此查看'}
-        meta.textContent = [time, note.id.slice(0,8), label[note.notification]].join(' · ')
+        const label = {pending:'通知待确认',accepted:'邮件服务已接受',failed:'投递待确认',unconfirmed:'投递待确认'}
+        meta.textContent = [time, note.id.slice(0,8), label[note.notification] || '投递待确认'].join(' · ')
         const text = document.createElement('p')
         text.textContent = note.message
         row.append(meta,text)

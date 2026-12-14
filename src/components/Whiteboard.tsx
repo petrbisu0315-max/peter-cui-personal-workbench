@@ -103,21 +103,22 @@ export function Whiteboard() {
   const stampMessage = () => {
     const context = getContext()
     if (!context || !message.trim()) return
-    remember()
     context.fillStyle = color
     context.font = `600 38px ${HANDWRITING}`
-    const words = message.trim().split(/\s+/)
-    let line = ''
-    let y = 74
-    words.forEach((word) => {
-      const test = `${line}${word} `
-      if (context.measureText(test).width > 720 && line) {
-        context.fillText(line, 56, y)
-        line = `${word} `
-        y += 48
-      } else line = test
-    })
-    context.fillText(line, 56, y)
+    const lines = ['']
+    for (const char of message.trim()) {
+      const index = lines.length - 1
+      if (char === '\n') lines.push('')
+      else if (context.measureText(lines[index] + char).width > 780) lines.push(char)
+      else lines[index] += char
+    }
+    if (lines.length > 10) {
+      setSubmissionStatus('换行较多，请减少换行或直接发送文字。')
+      return
+    }
+    remember()
+    lines.forEach((line, i) => context.fillText(line, 56, 74 + 48 * i))
+    setSubmissionStatus('')
     setMessage('')
     setHasDrawing(true)
     save()
@@ -231,7 +232,7 @@ export function Whiteboard() {
           回信邮箱
           <input name="email" type="email" autoComplete="email" maxLength={254} required readOnly={sending} placeholder="you@example.com" />
         </label>
-        <small>仅 Peter 可查看。留言、画作和邮箱将保存在 Cloudflare，并通过 FormSubmit 发送邮件通知。</small>
+        <small>内容仅供 Peter 查看。留言、画作和邮箱将存入 Cloudflare，并经 FormSubmit 发送邮件通知。</small>
         <GuestCheck key={attempt} onToken={setToken} />
         <button type="submit" disabled={sending || !token || (!message.trim() && !hasDrawing)}>{sending ? '保存中…' : token ? '发送给 Peter' : '等待安全验证…'}</button>
         <small role="status">{submissionStatus}</small>

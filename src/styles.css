@@ -285,6 +285,11 @@ button { color: inherit; }
 .board-actions button { min-height: 38px; padding: 8px 13px; border: 1px solid var(--line); border-radius: 4px; background: transparent; font: 500 11px "DM Mono", "PingFang SC", monospace; letter-spacing: .04em; cursor: pointer; color: var(--panel-text); }
 .board-actions button:disabled { opacity: .35; cursor: not-allowed; }
 @media (max-width: 760px) {
+  .panel-whiteboard .panel-footer { display: none; }
+  .panel-whiteboard .panel-body { padding-block: 12px; }
+  .panel-whiteboard .board-send { gap: 8px; }
+  .panel-whiteboard .board-note { position: relative; }
+  .panel-whiteboard .board-note button { position: absolute; top: -8px; right: 0; min-height: 32px; padding: 4px 8px; }
   .whiteboard-tool { grid-template-columns: minmax(0, 1fr); grid-template-areas: "note" "sketch" "send"; grid-template-rows: auto; gap: 16px; }
   .board-note textarea { height: 96px; }
   .board-actions button { padding-inline: 8px; }

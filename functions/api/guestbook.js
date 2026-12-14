@@ -9,7 +9,7 @@ async function digest(value) {
 
 // No visitor data or provider response bodies in logs.
 async function notify(db, id, email, message, drawing) {
-  let state = 'failed'
+  let state = 'unconfirmed'
   try {
     const data = new FormData()
     data.set('email', email)
@@ -22,7 +22,12 @@ async function notify(db, id, email, message, drawing) {
       method: 'POST', body: data, redirect: 'error', signal: AbortSignal.timeout(12000),
       headers: {Accept: 'application/json', Origin: 'https://' + host, Referer: 'https://' + host + '/'}
     })
-    if (result.ok && String((await result.json()).success) === 'true') state = 'accepted'
+    if (result.ok) {
+      const text = await result.text()
+      if (result.headers.get('content-type')?.includes('json')) {
+        if (String(JSON.parse(text).success) === 'true') state = 'accepted'
+      } else if (/the form was submitted successfully/i.test(text)) state = 'accepted'
+    }
   } catch { /* The note remains available even during a mail outage. */ }
   await db.prepare('UPDATE notes SET notification=? WHERE id=?').bind(state, id).run()
 }
